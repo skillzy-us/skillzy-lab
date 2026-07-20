@@ -53,11 +53,14 @@ jobs:
       - run: terraform init
       - run: terraform plan -no-color
 
+  # No `environment:` declared here on purpose — the non-prod deploy role's
+  # OIDC trust is scoped to the ref (refs/heads/main), and declaring a job
+  # environment changes the token's subject claim to environment:<name>,
+  # which wouldn't match and breaks AssumeRoleWithWebIdentity.
   deploy-staging:
     needs: [lint-test]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    environment: staging
     permissions:
       id-token: write
       contents: read
