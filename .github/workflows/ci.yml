@@ -19,7 +19,7 @@ jobs:
           node-version: 20
       # No package-lock.json yet — installs and lint/test steps land once
       # apps/web and services/ai-wrapper have real code.
-      - run: echo "TODO: npm ci, lint, unit tests (path-filtered per workspace)"
+      - run: 'echo "TODO: npm ci, lint, unit tests (path-filtered per workspace)"'
 
   # TODO: adversarial prompt regression suite for services/ai-wrapper —
   # a fixed set of known jailbreak/unsafe-content prompts run on every PR
@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     if: false # enable once services/ai-wrapper exists
     steps:
-      - run: echo "TODO: run adversarial prompt regression suite"
+      - run: 'echo "TODO: run adversarial prompt regression suite"'
 
   # Plans against non-prod only. The deploy role's OIDC trust is scoped to
   # this repo's PRs and main-branch pushes, so it can't touch prod.
