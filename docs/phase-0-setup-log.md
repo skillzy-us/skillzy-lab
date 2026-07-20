@@ -52,9 +52,25 @@ A record of the account/access/repo setup done so far, in order. This is Phase 0
 - Two SSO profiles configured in `~/.aws/config`: `skillzy-nonprod` and `skillzy-prod` (both under the shared `sso-session skillzy`)
 - Verified via `aws sts get-caller-identity --profile <name>` — each resolves to the correct account via `assumed-role/AWSReservedSSO_AdministratorAccess_.../olivia.lomax`
 
+## Terraform
+
+**Local tooling:** Terraform 1.15.8 installed directly from HashiCorp's release archive (Homebrew's formula install failed on outdated Xcode Command Line Tools; the binary install sidesteps that).
+
+**Remote state — one S3 bucket per account, no DynamoDB table.** Terraform 1.10+ supports native S3-based state locking (`use_lockfile = true`, via S3 conditional writes) instead of the older DynamoDB-lock-table pattern, so that's what's configured:
+
+| Env | Bucket | Region |
+|---|---|---|
+| non-prod | `skillzy-nonprod-tfstate-730355530846` | `us-east-1` |
+| prod | `skillzy-prod-tfstate-258975981182` | `us-east-1` |
+
+Both buckets: versioning enabled, SSE-S3 (AES256) default encryption, all public access blocked. Created directly via `aws s3api` (not Terraform-managed) — this is the standard chicken-and-egg exception: the state backend itself can't be bootstrapped by the Terraform run that depends on it.
+
+**Config layout:** `infra/terraform/envs/non-prod/` and `infra/terraform/envs/prod/` each have their own `backend.tf` (points at that account's bucket) and `provider.tf` (AWS provider, region `us-east-1`, default tags `Project=skillzy-lab`). No resources defined yet — `terraform init` and `terraform plan` were run against both real accounts (via `AWS_PROFILE=skillzy-nonprod`/`skillzy-prod`) and both come back clean ("No changes").
+
+**Note:** an earlier version of this used a DynamoDB `terraform-locks` table per account (the older pattern); those tables were created then deleted once we moved to native S3 locking. Also: `.terraform.lock.hcl` is intentionally committed to git (Terraform's own recommendation, to pin provider versions) — it was briefly gitignored by mistake and has been un-ignored.
+
 ## Not started yet
 
-- Terraform state bootstrap (S3 + DynamoDB lock table per account)
 - GitHub OIDC federation (so GitHub Actions can deploy without static AWS keys)
 - Any actual infrastructure (VPC, RDS, Lambda, Cognito, etc.) or application code
 - Model provider selection for `services/ai-wrapper`

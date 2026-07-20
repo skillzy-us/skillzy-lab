@@ -8,12 +8,18 @@ envs/prod/       production environment — its own tfstate
 modules/         shared modules (network, ai-wrapper compute, data store, auth) used by both envs
 ```
 
-## Not yet bootstrapped
+## Status
 
-Nothing here has been applied yet. Before the first `terraform init`:
+AWS Organization, accounts, and Terraform remote state are bootstrapped. Each env has its own S3 backend (native S3 locking, no DynamoDB table) and AWS provider config; `terraform init`/`plan` run clean against both real accounts. No actual resources defined yet.
 
-1. Create the AWS Organization: management account + `skillzy-nonprod` + `skillzy-prod` member accounts, IAM Identity Center + MFA.
-2. Create the S3 bucket + DynamoDB lock table for Terraform remote state, per environment/account.
-3. Set up the GitHub OIDC provider + per-environment deploy roles (these end up defined in Terraform too, but need a bootstrap path since Terraform's own deploy role can't create itself).
+To work in an env locally:
+```
+cd envs/non-prod   # or envs/prod
+AWS_PROFILE=skillzy-nonprod terraform plan   # match profile to env
+```
 
-See the plan in `docs/` for the full account/infra design.
+**Still to do:**
+- GitHub OIDC provider + per-environment deploy roles, so GitHub Actions can `terraform apply` without static AWS keys (bootstrapped once by hand, since Terraform's own deploy role can't create itself)
+- First real modules: networking, then whatever `services/ai-wrapper` and the data store need
+
+See [`docs/phase-0-setup-log.md`](../../docs/phase-0-setup-log.md) for the full account/bootstrap history.
