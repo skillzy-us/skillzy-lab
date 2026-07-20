@@ -69,6 +69,10 @@ jobs:
         working-directory: infra/terraform/envs/non-prod
     steps:
       - uses: actions/checkout@v4
+      - name: Debug OIDC token claims (temporary)
+        run: |
+          TOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r '.value')
+          echo "$TOKEN" | cut -d. -f2 | base64 -d 2>/dev/null | jq '{sub, aud, repository, ref, event_name: .event_name}' || echo "$TOKEN" | cut -d. -f2 | base64 --decode 2>/dev/null
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_NONPROD_DEPLOY_ROLE_ARN }}
