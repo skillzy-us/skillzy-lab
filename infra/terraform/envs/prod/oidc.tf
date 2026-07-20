@@ -4,10 +4,12 @@ module "github_oidc_deploy" {
   role_name = "github-actions-deploy-prod"
 
   # Only assumable from a job that declares `environment: production` in
-  # the workflow — which is exactly the GitHub Environment that already
-  # requires a manual approving review. No PR or plain push can reach prod.
+  # the workflow. GitHub's actual `sub` claim includes immutable org/repo
+  # IDs (repo:org@orgId/repo@repoId:...), confirmed by decoding a real
+  # token in CI — org id 306907018 = skillzy-us, repo id 1306100467 =
+  # skillzy-lab.
   trust_subjects = [
-    "repo:skillzy-us/skillzy-lab:environment:production",
+    "repo:skillzy-us@306907018/skillzy-lab@1306100467:environment:production",
   ]
 
   # Broad for now, same rationale as non-prod — tighten once the real
