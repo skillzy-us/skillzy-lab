@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   lint-test:
@@ -26,16 +30,77 @@ jobs:
     steps:
       - run: echo "TODO: run adversarial prompt regression suite"
 
-  terraform-plan:
+  # Plans against non-prod only. The deploy role's OIDC trust is scoped to
+  # this repo's PRs and main-branch pushes, so it can't touch prod.
+  terraform-plan-nonprod:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    if: false # enable once infra/terraform is bootstrapped
+    permissions:
+      id-token: write
+      contents: read
+    defaults:
+      run:
+        working-directory: infra/terraform/envs/non-prod
     steps:
-      - run: echo "TODO: terraform plan against non-prod, post as PR comment"
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_NONPROD_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.8
+      - run: terraform init
+      - run: terraform plan -no-color
 
   deploy-staging:
     needs: [lint-test]
-    if: github.ref == 'refs/heads/main' && false # enable once there's something to deploy
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: staging
+    permissions:
+      id-token: write
+      contents: read
+    defaults:
+      run:
+        working-directory: infra/terraform/envs/non-prod
     steps:
-      - run: echo "TODO: OIDC auth to skillzy-nonprod, terraform apply, deploy app"
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_NONPROD_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.8
+      - run: terraform init
+      - run: terraform apply -auto-approve
+      # TODO: build & deploy apps/web and services/ai-wrapper once they exist
+
+  # Manually triggered on purpose: the "production" GitHub Environment should
+  # require a reviewer approval before this runs, but that protection rule
+  # needs the org on a paid GitHub plan (currently blocked — see
+  # docs/phase-0-setup-log.md). Until then, workflow_dispatch is the only
+  # gate: nothing reaches prod without someone deliberately running this.
+  deploy-production:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    defaults:
+      run:
+        working-directory: infra/terraform/envs/prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.8
+      - run: terraform init
+      - run: terraform apply -auto-approve
+      # TODO: build & deploy apps/web and services/ai-wrapper once they exist

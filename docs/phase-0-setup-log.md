@@ -69,8 +69,35 @@ Both buckets: versioning enabled, SSE-S3 (AES256) default encryption, all public
 
 **Note:** an earlier version of this used a DynamoDB `terraform-locks` table per account (the older pattern); those tables were created then deleted once we moved to native S3 locking. Also: `.terraform.lock.hcl` is intentionally committed to git (Terraform's own recommendation, to pin provider versions) — it was briefly gitignored by mistake and has been un-ignored.
 
+## GitHub OIDC federation
+
+Each AWS account has its own OIDC provider + deploy role (`infra/terraform/modules/github-oidc`), so GitHub Actions authenticates with short-lived assumed-role credentials — no static AWS access keys anywhere.
+
+| Account | Role | Trusted only from |
+|---|---|---|
+| non-prod | `github-actions-deploy-nonprod` | this repo's PRs (`pull_request`) and pushes to `main` |
+| prod | `github-actions-deploy-prod` | a job that declares `environment: production` |
+
+Both roles currently have `AdministratorAccess` attached — intentionally broad for now, since no real infra exists yet to write a scoped policy against. Tighten this once the network/data-store/ai-wrapper modules land.
+
+**Applying this hit Claude Code's own safety classifier** (creating an IAM role with `AdministratorAccess` attached is exactly the kind of action it's designed to block, even after in-chat approval) — so the `terraform apply` for both envs was run manually in a terminal rather than by the assistant.
+
+**GitHub Environments:**
+- `staging` — no protection rules. The non-prod role's trust is ref/PR-based, not environment-based, so the deploy role ARN is a plain repo variable (`AWS_NONPROD_DEPLOY_ROLE_ARN`), not environment-scoped.
+- `production` — created with a branch policy restricting deploys to `main`. **Required-reviewer approval could not be added** — same root cause as branch protection: the org needs to be on a paid GitHub plan, and `skillzy-us` still shows `"free"` via the API as of this setup. Until that's resolved, the only gate on prod deploys is that the workflow is `workflow_dispatch`-only (manual trigger) — nothing auto-deploys to prod on merge.
+
+**GitHub Environment/repo variables set:**
+- `AWS_NONPROD_DEPLOY_ROLE_ARN` (repo-level) → `arn:aws:iam::730355530846:role/github-actions-deploy-nonprod`
+- `AWS_DEPLOY_ROLE_ARN` (env-scoped, `production`) → `arn:aws:iam::258975981182:role/github-actions-deploy-prod`
+
+**CI workflow (`.github/workflows/ci.yml`) now does:**
+- `terraform-plan-nonprod` — runs on every PR, plans against non-prod via OIDC
+- `deploy-staging` — runs on push to `main`, applies non-prod via OIDC
+- `deploy-production` — manual (`workflow_dispatch`) only, applies prod via OIDC, gated by the `production` environment (branch-restricted to `main`; reviewer approval pending the plan upgrade above)
+
 ## Not started yet
 
-- GitHub OIDC federation (so GitHub Actions can deploy without static AWS keys)
+- Org-level GitHub plan upgrade to unblock branch protection + required reviewers (flagged twice above — this is the one loose end that affects both)
 - Any actual infrastructure (VPC, RDS, Lambda, Cognito, etc.) or application code
 - Model provider selection for `services/ai-wrapper`
+- Scoping the deploy roles down from `AdministratorAccess` once real infra exists
