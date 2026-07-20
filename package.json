@@ -1,0 +1,9 @@
+{
+  "name": "skillzy-lab",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "packages/*"
+  ]
+}

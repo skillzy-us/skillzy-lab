@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # No package-lock.json yet — installs and lint/test steps land once
+      # apps/web and services/ai-wrapper have real code.
+      - run: echo "TODO: npm ci, lint, unit tests (path-filtered per workspace)"
+
+  # TODO: adversarial prompt regression suite for services/ai-wrapper —
+  # a fixed set of known jailbreak/unsafe-content prompts run on every PR
+  # that touches the wrapper, failing the build if a blocked pattern gets through.
+  ai-wrapper-safety-tests:
+    runs-on: ubuntu-latest
+    if: false # enable once services/ai-wrapper exists
+    steps:
+      - run: echo "TODO: run adversarial prompt regression suite"
+
+  terraform-plan:
+    runs-on: ubuntu-latest
+    if: false # enable once infra/terraform is bootstrapped
+    steps:
+      - run: echo "TODO: terraform plan against non-prod, post as PR comment"
+
+  deploy-staging:
+    needs: [lint-test]
+    if: github.ref == 'refs/heads/main' && false # enable once there's something to deploy
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - run: echo "TODO: OIDC auth to skillzy-nonprod, terraform apply, deploy app"
