@@ -1,5 +1,5 @@
-import GuidedMission from "@/components/GuidedMission";
+import Dashboard from "@/components/dashboard/Dashboard";
 
 export default function Home() {
-  return <GuidedMission />;
+  return <Dashboard />;
 }
