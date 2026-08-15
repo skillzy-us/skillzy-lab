@@ -31,21 +31,37 @@ export const NEXT_BADGE = {
   hint: "Finish 2 more labs to earn it",
 };
 
+export type StatCard = {
+  id: string;
+  label: string;
+  value: string;
+  emoji: string;
+  color: string;
+};
+
+export const STAT_CARDS: StatCard[] = [
+  { id: "xp", emoji: "⚡", value: STUDENT.xp.toLocaleString(), label: "Total XP", color: "oklch(85% 0.15 60)" },
+  { id: "labs-done", emoji: "🧪", value: String(STUDENT.labsDone), label: "Labs done", color: "oklch(80% 0.13 145)" },
+  { id: "streak", emoji: "🔥", value: String(STUDENT.streakDays), label: "Day streak", color: "oklch(80% 0.14 40)" },
+  { id: "badges", emoji: "🏅", value: String(STUDENT.badgeCount), label: "Badges", color: "oklch(82% 0.13 340)" },
+];
+
 export type LeaderboardEntry = {
   rank: number;
   name: string;
   initial: string;
   xp: number;
   isYou?: boolean;
-  color: string;
+  tint: string;
+  rankColor: string;
 };
 
 export const CLASS_LEADERBOARD: LeaderboardEntry[] = [
-  { rank: 1, name: "Aria", initial: "A", xp: 3120, color: "bg-orange-400" },
-  { rank: 2, name: "Maya (you)", initial: "M", xp: 2340, isYou: true, color: "bg-fuchsia-500" },
-  { rank: 3, name: "Kai", initial: "K", xp: 2010, color: "bg-emerald-400" },
-  { rank: 4, name: "Leo", initial: "L", xp: 1760, color: "bg-blue-400" },
-  { rank: 5, name: "Sana", initial: "S", xp: 1540, color: "bg-amber-400" },
+  { rank: 1, name: "Aria", initial: "A", xp: 3120, tint: "oklch(80% 0.13 60)", rankColor: "oklch(85% 0.15 60)" },
+  { rank: 2, name: "Maya (you)", initial: "M", xp: 2340, isYou: true, tint: "oklch(78% 0.14 340)", rankColor: "oklch(80% 0.02 275)" },
+  { rank: 3, name: "Kai", initial: "K", xp: 2010, tint: "oklch(80% 0.13 145)", rankColor: "oklch(80% 0.02 275)" },
+  { rank: 4, name: "Leo", initial: "L", xp: 1760, tint: "oklch(80% 0.13 250)", rankColor: "oklch(70% 0.02 275)" },
+  { rank: 5, name: "Sana", initial: "S", xp: 1540, tint: "oklch(80% 0.13 40)", rankColor: "oklch(70% 0.02 275)" },
 ];
 
 export type LearningPath = {
@@ -54,12 +70,42 @@ export type LearningPath = {
   title: string;
   meta: string;
   emoji: string;
+  accent: string;
+  tint: string;
+  progressPercent: number;
 };
 
 export const LEARNING_PATHS: LearningPath[] = [
-  { id: "game-maker", track: "Explorer", title: "Game Maker Studio", meta: "7 labs · ~3 hrs", emoji: "🎮" },
-  { id: "how-ai-thinks", track: "Inventor", title: "How AI Thinks", meta: "10 labs · ~4 hrs", emoji: "🧠" },
-  { id: "first-app", track: "Explorer", title: "Build Your First App", meta: "8 labs · ~3 hrs", emoji: "⌨️" },
+  {
+    id: "first-app",
+    track: "Explorer",
+    title: "Build Your First App",
+    meta: "8 labs · ~3 hrs",
+    emoji: "📱",
+    accent: "oklch(78% 0.14 340)",
+    tint: "oklch(40% 0.1 340)",
+    progressPercent: 55,
+  },
+  {
+    id: "how-ai-thinks",
+    track: "Inventor",
+    title: "How AI Thinks",
+    meta: "10 labs · ~4 hrs",
+    emoji: "🧠",
+    accent: "oklch(78% 0.13 250)",
+    tint: "oklch(40% 0.09 250)",
+    progressPercent: 30,
+  },
+  {
+    id: "game-maker",
+    track: "Explorer",
+    title: "Game Maker Studio",
+    meta: "7 labs · ~3 hrs",
+    emoji: "🎮",
+    accent: "oklch(80% 0.13 145)",
+    tint: "oklch(40% 0.09 145)",
+    progressPercent: 80,
+  },
 ];
 
 export type FeaturedLab = {
@@ -69,25 +115,63 @@ export type FeaturedLab = {
   description: string;
   xpReward: number;
   emoji: string;
+  accent: string;
+  tint: string;
+  state: string;
 };
 
 export const FEATURED_LABS: FeaturedLab[] = [
-  { id: "joke-chatbot", track: "Explorer", title: "Build a joke chatbot", description: "Prompts, responses, personality", xpReward: 150, emoji: "💬" },
-  { id: "spot-deepfake", track: "Inventor", title: "Spot the deepfake", description: "Learn how AI images are made", xpReward: 180, emoji: "🔎" },
-  { id: "image-classifier", track: "Explorer", title: "Train an image classifier", description: "Teach AI to tell cats from dogs", xpReward: 120, emoji: "🐱" },
-  { id: "maze-game", track: "Inventor", title: "Make a maze game", description: "Loops, logic, and levels", xpReward: 200, emoji: "🕹️" },
+  {
+    id: "image-classifier",
+    track: "Explorer",
+    title: "Train an image classifier",
+    description: "Teach AI to tell cats from dogs",
+    xpReward: 120,
+    emoji: "🖼",
+    accent: "oklch(80% 0.13 145)",
+    tint: "oklch(35% 0.08 145)",
+    state: "▶",
+  },
+  {
+    id: "joke-chatbot",
+    track: "Explorer",
+    title: "Build a joke chatbot",
+    description: "Prompts, responses, personality",
+    xpReward: 150,
+    emoji: "💬",
+    accent: "oklch(82% 0.13 340)",
+    tint: "oklch(35% 0.08 340)",
+    state: "◐",
+  },
+  {
+    id: "maze-game",
+    track: "Inventor",
+    title: "Make a maze game",
+    description: "Loops, logic, and levels",
+    xpReward: 200,
+    emoji: "🎮",
+    accent: "oklch(80% 0.13 250)",
+    tint: "oklch(35% 0.08 250)",
+    state: "🔒",
+  },
+  {
+    id: "spot-deepfake",
+    track: "Inventor",
+    title: "Spot the deepfake",
+    description: "Learn how AI images are made",
+    xpReward: 180,
+    emoji: "🔍",
+    accent: "oklch(82% 0.14 40)",
+    tint: "oklch(35% 0.09 40)",
+    state: "🔒",
+  },
 ];
 
 export const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", emoji: "◇" },
-  { id: "learning-paths", label: "Learning paths", emoji: "⌂" },
-  { id: "labs", label: "Labs", emoji: "▢" },
-  { id: "my-projects", label: "My projects", emoji: "▣" },
+  { id: "learning-paths", label: "Learning paths", emoji: "⋔" },
+  { id: "labs", label: "Labs", emoji: "⌘" },
+  { id: "my-projects", label: "My projects", emoji: "❏" },
   { id: "leaderboard", label: "Leaderboard", emoji: "△" },
   { id: "certificates", label: "Certificates", emoji: "✦" },
 ];
-
-export const TRACK_STYLES: Record<LearningPath["track"], string> = {
-  Explorer: "bg-emerald-400/10 text-emerald-400",
-  Inventor: "bg-sky-400/10 text-sky-400",
-};

@@ -1,47 +1,48 @@
+import ChipSprite from "@/components/mascot/ChipSprite";
 import { NAV_ITEMS, STUDENT } from "@/lib/dashboard-data";
 
 export default function Sidebar() {
   return (
-    <aside className="flex h-full w-56 flex-col border-r border-zinc-800 bg-zinc-950 px-4 py-6">
-      <div className="mb-8 flex items-center gap-2 px-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-fuchsia-500 text-lg">
-          🤖
-        </span>
+    <aside className="flex h-full w-60 flex-col gap-1.5 bg-lab-panel px-4 py-6">
+      <div className="mb-5 flex items-center gap-2.5 px-2 pb-1">
+        <ChipSprite variant="mark" size={34} />
         <div className="leading-tight">
-          <div className="font-extrabold text-zinc-50">Skillzy</div>
-          <div className="text-[10px] font-semibold tracking-widest text-zinc-500">
-            AI LAB
+          <div className="font-heading text-[19px] font-extrabold text-lab-ink">
+            Skillzy
+          </div>
+          <div className="font-lab-mono text-[10px] tracking-[0.18em] text-pink uppercase">
+            AI Lab
           </div>
         </div>
       </div>
 
-      <nav className="flex flex-1 flex-col gap-1">
+      <nav className="flex flex-1 flex-col gap-1.5">
         {NAV_ITEMS.map((item) => (
           <a
             key={item.id}
             href="#"
-            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14.5px] font-bold transition-colors ${
               item.id === "dashboard"
-                ? "bg-fuchsia-500/15 text-fuchsia-400"
-                : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                ? "bg-pink text-[oklch(20%_0.03_340)]"
+                : "text-lab-ink hover:bg-lab-card"
             }`}
           >
-            <span className="w-4 text-center">{item.emoji}</span>
+            <span className="w-5 text-center text-[17px]">{item.emoji}</span>
             {item.label}
           </a>
         ))}
       </nav>
 
-      <div className="flex items-center gap-3 rounded-xl border border-zinc-800 px-3 py-2.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-fuchsia-500 text-sm font-bold text-white">
+      <div className="flex items-center gap-2.5 rounded-2xl bg-lab-card-alt p-3.5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pink font-heading text-sm font-extrabold text-[oklch(20%_0.03_340)]">
           {STUDENT.initial}
         </span>
-        <div className="leading-tight">
-          <div className="text-sm font-semibold text-zinc-100">
+        <div className="min-w-0 leading-tight">
+          <div className="truncate text-sm font-extrabold text-lab-ink">
             {STUDENT.fullName}
           </div>
-          <div className="text-xs text-zinc-500">
-            LVL. {STUDENT.level} · {STUDENT.levelTitle}
+          <div className="font-lab-mono text-[11px] text-[oklch(78%_0.13_145)]">
+            LVL {STUDENT.level} · {STUDENT.levelTitle}
           </div>
         </div>
       </div>

@@ -3,6 +3,19 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* Skillzy AI Lab (dark app shell) */
+  --color-lab-bg: oklch(21% 0.03 275);
+  --color-lab-panel: oklch(25% 0.035 275);
+  --color-lab-card: oklch(26% 0.035 275);
+  --color-lab-card-alt: oklch(27% 0.035 275);
+  --color-lab-ink: oklch(95% 0.01 275);
+  --color-lab-muted: oklch(72% 0.02 275);
+
+  /* Skillzy brand */
+  --color-brand: oklch(58% 0.19 25);
+  --color-brand-shadow: oklch(44% 0.17 25);
+  --color-pink: oklch(70% 0.16 340);
 }
 
 @theme inline {
@@ -10,6 +23,20 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --color-lab-bg: var(--color-lab-bg);
+  --color-lab-panel: var(--color-lab-panel);
+  --color-lab-card: var(--color-lab-card);
+  --color-lab-card-alt: var(--color-lab-card-alt);
+  --color-lab-ink: var(--color-lab-ink);
+  --color-lab-muted: var(--color-lab-muted);
+  --color-brand: var(--color-brand);
+  --color-brand-shadow: var(--color-brand-shadow);
+  --color-pink: var(--color-pink);
+
+  --font-heading: var(--font-baloo), sans-serif;
+  --font-body: var(--font-nunito-sans), sans-serif;
+  --font-lab-mono: var(--font-jetbrains-mono), monospace;
 }
 
 @media (prefers-color-scheme: dark) {
