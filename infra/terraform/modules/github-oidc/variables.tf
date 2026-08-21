@@ -9,6 +9,6 @@ variable "trust_subjects" {
 }
 
 variable "policy_arns" {
-  description = "Managed policy ARNs to attach to the deploy role"
-  type        = list(string)
+  description = "Managed policy ARNs to attach to the deploy role, keyed by a caller-chosen stable name. Map (not list) so each attachment has a stable for_each identity independent of whether the ARN value itself is known at plan time (e.g. a policy created in the same apply) — swapping which policies are attached then only ever adds/removes the specific keys that actually changed, never reshuffling unrelated attachments."
+  type        = map(string)
 }

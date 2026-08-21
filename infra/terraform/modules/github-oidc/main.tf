@@ -38,7 +38,7 @@ resource "aws_iam_role" "deploy" {
 }
 
 resource "aws_iam_role_policy_attachment" "deploy" {
-  for_each   = toset(var.policy_arns)
+  for_each   = var.policy_arns
   role       = aws_iam_role.deploy.name
   policy_arn = each.value
 }
