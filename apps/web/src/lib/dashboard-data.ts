@@ -12,11 +12,17 @@ export const STUDENT = {
   labsDone: 18,
 };
 
+// Mock data for the "continue" hero card. Points at the actual MVP lab format
+// (the Track 1 Guided Mission — prompt-driven, no code editor) rather than the
+// Python code-editor "Build Your First App" path, which is deferred/not MVP
+// as of 2026-08-18 (see docs/curriculum/build-your-first-app.md). Wiring this
+// card to actually launch /prototypes/track-1-guided-mission is still open —
+// see the 2026-08-15 session log.
 export const CONTINUE_LAB = {
-  pathLabel: "Build Your First App",
-  title: "Lab 4 — Make a chatbot that tells jokes",
+  pathLabel: "Guided Missions",
+  title: "Mission: Build an animal fact page",
   description:
-    "Teach an AI to understand a prompt and respond. You're halfway through — pick up where you left off.",
+    "Ask the AI for 3 facts about an animal you pick, then publish your own fact page.",
   progressPercent: 55,
 };
 
