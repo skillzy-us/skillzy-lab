@@ -13,8 +13,13 @@ module "github_oidc_deploy" {
   ]
 
   # Broad for now, same rationale as non-prod — tighten once the real
-  # permission surface is known.
-  policy_arns = ["arn:aws:iam::aws:policy/AdministratorAccess"]
+  # permission surface is known. Keyed by its own ARN to match the
+  # for_each key toset() previously derived for it (see the github-oidc
+  # module — policy_arns is now a map, not a list, for stable for_each
+  # identity), so this stays a pure no-op until prod scoping is designed.
+  policy_arns = {
+    "arn:aws:iam::aws:policy/AdministratorAccess" = "arn:aws:iam::aws:policy/AdministratorAccess"
+  }
 }
 
 output "deploy_role_arn" {
