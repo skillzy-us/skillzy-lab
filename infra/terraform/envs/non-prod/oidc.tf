@@ -14,26 +14,20 @@ module "github_oidc_deploy" {
     "repo:skillzy-us@306907018/skillzy-lab@1306100467:pull_request",
   ]
 
-  # Step 1 of 2 of scoping down from AdministratorAccess (see
-  # deploy-role-policy.tf for the actual permission boundary): attach the
-  # scoped policy ALONGSIDE AdministratorAccess first, deliberately, rather
-  # than replacing it in one apply. This role modifies its own attached
-  # policies, and Terraform doesn't guarantee create-before-destroy ordering
-  # across different for_each keys of the same resource — a same-apply
-  # detach-old/attach-new could theoretically detach AdministratorAccess
-  # before the new policy is attached, leaving the role with zero standing
-  # permissions (including none to attach anything to itself) and no way to
-  # recover through the role itself. Once the scoped policy is confirmed
-  # sufficient, a separate follow-up apply removes AdministratorAccess as
-  # the only change in that apply — a single isolated detach with nothing
-  # else to race against.
-  #
-  # The AdministratorAccess entry is keyed by its own ARN so it lines up
-  # exactly with the for_each key toset() previously derived for it — this
-  # entry is a pure no-op here, only the "scoped" key is new.
+  # Step 2 of 2 of scoping down from AdministratorAccess (see
+  # deploy-role-policy.tf for the actual permission boundary). Step 1
+  # attached the scoped policy alongside AdministratorAccess; verified via
+  # `aws iam simulate-custom-policy` against the scoped policy document in
+  # isolation (not against the live role, which would always show
+  # "allowed" via AdministratorAccess regardless of the scoped policy's
+  # actual content) that it alone permits everything the current stack
+  # needs: S3 state, DynamoDB, Cognito, Lambda, API Gateway v2, Secrets
+  # Manager, SSM, CloudWatch, and IAM role management + PassRole scoped to
+  # the two ai-wrapper roles. This apply's only change is removing the
+  # AdministratorAccess entry — a single isolated detach, with nothing else
+  # in this apply to race against it.
   policy_arns = {
-    "arn:aws:iam::aws:policy/AdministratorAccess" = "arn:aws:iam::aws:policy/AdministratorAccess"
-    "scoped"                                      = aws_iam_policy.deploy_scoped.arn
+    "scoped" = aws_iam_policy.deploy_scoped.arn
   }
 }
 
