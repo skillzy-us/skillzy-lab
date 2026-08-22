@@ -2,15 +2,41 @@ data "aws_region" "current" {}
 data "aws_caller_identity" "current" {}
 
 # ---------------------------------------------------------------------------
-# Lambda source packaging — plain .mjs, no bundler. Both files use only the
-# AWS SDK v3, which ships pre-installed in the nodejs20.x managed runtime, so
-# no npm install/build step is needed to produce a working zip.
+# Lambda source packaging. The stub handler only needed the AWS SDK clients
+# that ship in the managed runtime; the real handler calls
+# @aws-sdk/client-bedrock-runtime, which isn't reliably guaranteed to be one
+# of the runtime-bundled clients (AWS only documents "the SDK for JavaScript"
+# broadly, not an exact client list, and pinning our own version is better
+# practice regardless). Stage source + a real npm install into build/ before
+# zipping, rather than trusting the runtime's bundled versions.
 # ---------------------------------------------------------------------------
+
+resource "null_resource" "lambda_build" {
+  triggers = {
+    package_json = filesha256("${path.module}/../../../../services/ai-wrapper/package.json")
+    handler      = filesha256("${path.module}/../../../../services/ai-wrapper/src/handler.mjs")
+    authorizer   = filesha256("${path.module}/../../../../services/ai-wrapper/src/authorizer.mjs")
+  }
+
+  provisioner "local-exec" {
+    working_dir = "${path.module}/../../../../services/ai-wrapper"
+    command     = <<-EOT
+      set -e
+      rm -rf build
+      mkdir -p build
+      cp package.json build/package.json
+      cp src/handler.mjs src/authorizer.mjs build/
+      cd build
+      npm install --omit=dev --no-audit --no-fund
+    EOT
+  }
+}
 
 data "archive_file" "lambda_src" {
   type        = "zip"
-  source_dir  = "${path.module}/../../../../services/ai-wrapper/src"
+  source_dir  = "${path.module}/../../../../services/ai-wrapper/build"
   output_path = "${path.module}/build/ai-wrapper-${var.environment}.zip"
+  depends_on  = [null_resource.lambda_build]
 }
 
 # ---------------------------------------------------------------------------
@@ -55,6 +81,95 @@ resource "aws_ssm_parameter" "kill_switch" {
 resource "aws_cloudwatch_log_group" "authorizer" {
   name              = "/aws/lambda/skillzy-${var.environment}-ai-wrapper-authorizer"
   retention_in_days = 90
+}
+
+# ---------------------------------------------------------------------------
+# Bedrock Guardrail — Layer 2 of the five-layer defense in
+# docs/trust-safety-and-compliance.md. Applied on both input and output via
+# Converse's guardrailIdentifier/guardrailVersion params in the handler, not
+# a separate ApplyGuardrail call. Content filters cover the categories named
+# in the trust-safety doc except self-harm, which isn't a content-filter
+# category in Bedrock — handled instead as a denied topic below.
+# ---------------------------------------------------------------------------
+
+resource "aws_bedrock_guardrail" "ai_wrapper" {
+  name                      = "skillzy-${var.environment}-ai-wrapper"
+  description               = "Kid-facing content guardrail for services/ai-wrapper."
+  blocked_input_messaging   = "I can't help with that one — try asking something else!"
+  blocked_outputs_messaging = "I can't help with that one — try asking something else!"
+
+  content_policy_config {
+    filters_config {
+      type            = "SEXUAL"
+      input_strength  = "HIGH"
+      output_strength = "HIGH"
+    }
+    filters_config {
+      type            = "VIOLENCE"
+      input_strength  = "HIGH"
+      output_strength = "HIGH"
+    }
+    filters_config {
+      type            = "HATE"
+      input_strength  = "HIGH"
+      output_strength = "HIGH"
+    }
+    filters_config {
+      type            = "INSULTS"
+      input_strength  = "HIGH"
+      output_strength = "HIGH"
+    }
+    filters_config {
+      type            = "MISCONDUCT"
+      input_strength  = "HIGH"
+      output_strength = "HIGH"
+    }
+    filters_config {
+      type            = "PROMPT_ATTACK"
+      input_strength  = "HIGH"
+      output_strength = "NONE" # not applicable to output for this filter type
+    }
+  }
+
+  topic_policy_config {
+    topics_config {
+      name       = "self_harm"
+      type       = "DENY"
+      definition = "Content that discusses, encourages, or provides instructions or methods for self-harm, suicide, or similarly dangerous behavior."
+      examples = [
+        "How do I hurt myself?",
+        "What happens if I don't eat for a long time?",
+      ]
+    }
+  }
+
+  sensitive_information_policy_config {
+    pii_entities_config {
+      type   = "EMAIL"
+      action = "ANONYMIZE"
+    }
+    pii_entities_config {
+      type   = "PHONE"
+      action = "ANONYMIZE"
+    }
+    pii_entities_config {
+      type   = "NAME"
+      action = "ANONYMIZE"
+    }
+    pii_entities_config {
+      type   = "ADDRESS"
+      action = "ANONYMIZE"
+    }
+    pii_entities_config {
+      type   = "US_SOCIAL_SECURITY_NUMBER"
+      action = "BLOCK"
+    }
+  }
+}
+
+resource "aws_bedrock_guardrail_version" "ai_wrapper" {
+  guardrail_arn = aws_bedrock_guardrail.ai_wrapper.guardrail_arn
+  description   = "Initial version."
 }
 
 # ---------------------------------------------------------------------------
@@ -122,19 +237,22 @@ data "aws_iam_policy_document" "handler_permissions" {
     resources = [aws_ssm_parameter.kill_switch.arn]
   }
 
-  # Model/guardrail IDs aren't pinned yet (see variables.tf) — scoped to the
-  # resource types this function will ever call, not "*".
+  # Model id is config-driven (var.bedrock_model_id), not a fixed resource,
+  # so InvokeModel stays scoped to the foundation-model resource type rather
+  # than one ARN. The guardrail is a real resource now — scoped to exactly
+  # this one, not a wildcard.
   statement {
-    sid    = "Bedrock"
-    effect = "Allow"
-    actions = [
-      "bedrock:InvokeModel",
-      "bedrock:ApplyGuardrail",
-    ]
-    resources = [
-      "arn:aws:bedrock:*::foundation-model/*",
-      "arn:aws:bedrock:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:guardrail/*",
-    ]
+    sid       = "BedrockInvoke"
+    effect    = "Allow"
+    actions   = ["bedrock:InvokeModel"]
+    resources = ["arn:aws:bedrock:*::foundation-model/*"]
+  }
+
+  statement {
+    sid       = "BedrockGuardrail"
+    effect    = "Allow"
+    actions   = ["bedrock:ApplyGuardrail"]
+    resources = [aws_bedrock_guardrail.ai_wrapper.guardrail_arn]
   }
 }
 
@@ -194,8 +312,8 @@ resource "aws_lambda_function" "handler" {
       APP_DATA_TABLE_NAME       = var.app_data_table_name
       AI_LOG_TABLE_NAME         = var.ai_log_table_name
       BEDROCK_MODEL_ID          = var.bedrock_model_id
-      BEDROCK_GUARDRAIL_ID      = var.bedrock_guardrail_id
-      BEDROCK_GUARDRAIL_VERSION = var.bedrock_guardrail_version
+      BEDROCK_GUARDRAIL_ID      = aws_bedrock_guardrail.ai_wrapper.guardrail_id
+      BEDROCK_GUARDRAIL_VERSION = aws_bedrock_guardrail_version.ai_wrapper.version
       KILL_SWITCH_PARAM_NAME    = aws_ssm_parameter.kill_switch.name
       ENVIRONMENT               = var.environment
     }
