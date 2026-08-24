@@ -98,6 +98,32 @@ data "aws_iam_policy_document" "deploy_scoped" {
     resources = ["arn:aws:secretsmanager:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:secret:skillzy/nonprod/*"]
   }
 
+  # Guardrail id isn't known ahead of CreateGuardrail (same reasoning as
+  # CognitoCreate above) — Create* on "*", everything else scoped to the
+  # guardrail resource type in this account/region.
+  statement {
+    sid       = "BedrockGuardrailCreate"
+    effect    = "Allow"
+    actions   = ["bedrock:CreateGuardrail"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "BedrockGuardrailManage"
+    effect = "Allow"
+    actions = [
+      "bedrock:UpdateGuardrail",
+      "bedrock:DeleteGuardrail",
+      "bedrock:GetGuardrail",
+      "bedrock:CreateGuardrailVersion",
+      "bedrock:ListGuardrails",
+      "bedrock:TagResource",
+      "bedrock:UntagResource",
+      "bedrock:ListTagsForResource",
+    ]
+    resources = ["arn:aws:bedrock:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:guardrail/*"]
+  }
+
   statement {
     sid       = "Ssm"
     effect    = "Allow"
@@ -144,10 +170,37 @@ data "aws_iam_policy_document" "deploy_scoped" {
       "iam:PutRolePolicy",
       "iam:DeleteRolePolicy",
       "iam:GetRolePolicy",
+      "iam:ListRolePolicies",
+      "iam:ListAttachedRolePolicies",
       "iam:TagRole",
       "iam:UntagRole",
     ]
     resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/skillzy-nonprod-*"]
+  }
+
+  # Terraform's refresh step (every plan/apply, not just create) calls a
+  # batch of Describe*/List*/Get* actions to detect drift on resources that
+  # already exist — several of these specifically require Resource: "*" per
+  # AWS's own IAM design (list/describe-all actions generally don't support
+  # resource-level scoping the way single-resource get/put actions do).
+  # Broad but strictly read-only: no risk of modifying or deleting anything.
+  # Includes the pre-existing GitHub OIDC provider (bootstrapped outside
+  # this stack's skillzy-nonprod-* naming, so not covered by any statement
+  # above) since Terraform refreshes it on every plan too.
+  statement {
+    sid    = "DescribeForDrift"
+    effect = "Allow"
+    actions = [
+      "ssm:DescribeParameters",
+      "logs:DescribeLogGroups",
+      "logs:ListTagsForResource",
+      "iam:GetOpenIDConnectProvider",
+      "iam:ListOpenIDConnectProviders",
+      "cognito-idp:GetUserPoolMfaConfig",
+      "cloudwatch:ListTagsForResource",
+      "dynamodb:ListTagsOfResource",
+    ]
+    resources = ["*"]
   }
 
   # The one permission that could silently undo all of the above scoping if
