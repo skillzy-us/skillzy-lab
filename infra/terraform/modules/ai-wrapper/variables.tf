@@ -24,19 +24,7 @@ variable "ai_log_table_arn" {
 }
 
 variable "bedrock_model_id" {
-  description = "Bedrock model id the wrapper invokes. Bedrock + Claude is the decided provider (docs/trust-safety-and-compliance.md); the specific model id is still open — left blank until chosen, not invented here."
+  description = "Bedrock model id the wrapper invokes. Bedrock + Claude is the decided provider (docs/trust-safety-and-compliance.md); haiku-4-5 by default — fast/cheap, plenty capable for short kid-facing responses. Override per env if a different model is ever needed."
   type        = string
-  default     = ""
-}
-
-variable "bedrock_guardrail_id" {
-  description = "Bedrock Guardrail id — the guardrail resource itself (denied topics, filter thresholds) is a safety/product decision for a follow-on effort, not created by this module."
-  type        = string
-  default     = ""
-}
-
-variable "bedrock_guardrail_version" {
-  description = "Bedrock Guardrail version to apply."
-  type        = string
-  default     = ""
+  default     = "anthropic.claude-haiku-4-5-20251001-v1:0"
 }
