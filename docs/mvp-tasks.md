@@ -27,7 +27,11 @@ deferred work forward without an explicit decision to change scope.
 _The safety / infra floor. Must exist before any real user touches the product._
 
 - [ ] `[P2]` **Set up repo, CI/CD, staging/prod split** — due Aug 18
-  - Status: substantially done (repo, CI, OIDC, staging/prod per the 7/19 log). Confirm remaining cleanup and close.
+  - Status: substantially done (repo, CI, OIDC, staging/prod per the 7/19 log). The flagged remaining
+    cleanup — scoping the deploy roles down from `AdministratorAccess` — is done for **non-prod**
+    2026-08-21 (see IAM scoping note under Phase 0 infra items above). Prod's deploy role is still on
+    `AdministratorAccess`, pending prod's modules actually being applied first. Leaving open until
+    prod is closed out too.
 - [ ] `[P1]` **Write content safety architecture spec** — due Aug 20 _(hard deadline Aug 20)_
   - The single most important Phase 0 artifact. Covers the five sub-decisions below.
   - [ ] `[P1]` Define input filtering approach — Aug 19
@@ -35,13 +39,30 @@ _The safety / infra floor. Must exist before any real user touches the product._
   - [ ] `[P1]` Define system-prompt constraints on the model — Aug 19
   - [ ] `[P1]` Define logging requirements — Aug 19
   - [ ] `[P1]` Define human-review sampling rate — Aug 19
-- [ ] `[P1]` **Build data model v0** (student profile, session logs, track field) — due Aug 20
-  - Keep the `track` field even with one value — avoids a later schema migration.
-- [ ] `[P2]` **Build minimal auth/identity model** (student / teacher / parent roles) — due Aug 22
+- [x] `[P1]` **Build data model v0** (student profile, session logs, track field) — due Aug 20
+  - Done 2026-08-21: `infra/terraform/modules/data-store` — single-table DynamoDB design
+    (`skillzy-{env}-app-data`) covering users, child profiles, sessions, and consent records, with
+    the `track` field kept from the start per the note below. Applied and verified live in non-prod.
+- [x] `[P2]` **Build minimal auth/identity model** (student / teacher / parent roles) — due Aug 22
+  - Done 2026-08-21: `infra/terraform/modules/auth` — Cognito user pool for parent/teacher/admin
+    roles only; children have no independent credential (profile row owned by an adult, per the
+    data-minimization notes in `docs/trust-safety-and-compliance.md`). Applied and verified live.
 - [ ] `[P1]` **Build AI guardrail wrapper service** (`services/ai-wrapper`) — due Aug 27
   - Thin wrapper: input/output filtering + rate limiting + logging. Every track routes through it.
+  - **Progress 2026-08-21:** `infra/terraform/modules/ai-wrapper` ships the deployable shell — stub
+    Lambda handler + authorizer, API Gateway HTTP API, kill switch, IAM scoped to the real
+    data-store/observability resources — applied and verified live in non-prod (401/403/200 all
+    confirmed against the real endpoint). The actual guardrail logic (Bedrock Guardrails call,
+    input/output filtering, rate limiting, kill-switch check, interaction logging) is not yet
+    built — that's the remaining work for this task, as a follow-on application-code effort against
+    the infra contract now in place.
 - [ ] `[P1]` **Build logging & observability pipeline** — due Aug 29
   - Every AI interaction logged before any real user touches the product.
+  - **Progress 2026-08-21:** `infra/terraform/modules/observability` ships the pipeline
+    infrastructure — dedicated `ai-interaction-logs` DynamoDB table with a `flagged-index` GSI
+    (100%-review queue) and `child_profile_id-index` GSI, TTL for automated retention, plus
+    CloudWatch alarms — applied and verified live. Not yet logging real interactions, since
+    `ai-wrapper`'s handler logic (above) doesn't exist yet to write to it.
 
 ## Phase 1 — MVP Vertical Slice
 _One project family, one track (Guided Missions), working end to end._
