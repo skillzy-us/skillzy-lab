@@ -12,10 +12,20 @@ data "aws_caller_identity" "current" {}
 # ---------------------------------------------------------------------------
 
 resource "null_resource" "lambda_build" {
+  # always_run forces this to re-provision on every apply, not just when the
+  # source hashes change. CI runs in a fresh, ephemeral checkout each time —
+  # Terraform *state* persists across runs (in S3), so a state that says
+  # "already created, triggers unchanged" makes it skip the provisioner even
+  # though the actual build/ directory on THIS runner's disk never existed.
+  # Confirmed via a real CI failure: "Archive creation error ... missing
+  # directory: .../services/ai-wrapper/build" on a run where only unrelated
+  # files changed. Costs one npm install per apply either way — acceptable
+  # at this traffic/apply frequency.
   triggers = {
     package_json = filesha256("${path.module}/../../../../services/ai-wrapper/package.json")
     handler      = filesha256("${path.module}/../../../../services/ai-wrapper/src/handler.mjs")
     authorizer   = filesha256("${path.module}/../../../../services/ai-wrapper/src/authorizer.mjs")
+    always_run   = timestamp()
   }
 
   provisioner "local-exec" {
