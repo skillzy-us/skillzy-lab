@@ -203,6 +203,43 @@ data "aws_iam_policy_document" "deploy_scoped" {
     resources = ["*"]
   }
 
+  # The deploy role manages ITSELF (this role + its own attached policy, via
+  # modules/github-oidc and this file) — a second bootstrap-era gap distinct
+  # from the OIDC provider above. Neither resource follows the
+  # skillzy-nonprod-* convention (this role predates it; the policy's name
+  # does match the convention, but IamRoleManagement's resource pattern only
+  # covers the role/ ARN type, not policy/), so nothing else in this
+  # document covers refreshing them. Scoped to these two specific resources
+  # only, not a wildcard.
+  statement {
+    sid    = "SelfManage"
+    effect = "Allow"
+    actions = [
+      "iam:GetRole",
+      "iam:ListAttachedRolePolicies",
+    ]
+    resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/github-actions-deploy-nonprod"]
+  }
+
+  # Deliberately read-only, unlike every other statement in this file that
+  # manages resources this stack creates. iam:CreatePolicyVersion on this
+  # policy's own ARN would let the role rewrite its own permissions to
+  # anything (e.g. Action:"*") — the exact escalation path #6/#7's
+  # attach-new-then-remove-old two-step apply was designed to avoid. Any
+  # future *change* to this policy's content still requires the same manual
+  # apply (own SSO credentials) as before — this only fixes the ability to
+  # read/refresh the resource that already exists.
+  statement {
+    sid    = "SelfManagePolicy"
+    effect = "Allow"
+    actions = [
+      "iam:GetPolicy",
+      "iam:GetPolicyVersion",
+      "iam:ListPolicyVersions",
+    ]
+    resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/skillzy-nonprod-deploy-scoped"]
+  }
+
   # The one permission that could silently undo all of the above scoping if
   # left broad — restricted to exactly the two roles this stack passes to
   # Lambda, not a wildcard.
