@@ -24,7 +24,7 @@ variable "ai_log_table_arn" {
 }
 
 variable "bedrock_model_id" {
-  description = "Bedrock model id the wrapper invokes. Bedrock + Claude is the decided provider (docs/trust-safety-and-compliance.md); haiku-4-5 by default — fast/cheap, plenty capable for short kid-facing responses. Override per env if a different model is ever needed."
+  description = "Bedrock model id the wrapper invokes. Bedrock + Claude is the decided provider (docs/trust-safety-and-compliance.md); haiku-4-5 by default — fast/cheap, plenty capable for short kid-facing responses. This model only supports on-demand invocation through a cross-region inference profile, not the bare foundation-model id directly (confirmed against a real AccessDenied/ValidationException on invoke) — using the \"us.\" profile to keep processing in-region. Override per env if a different model is ever needed."
   type        = string
-  default     = "anthropic.claude-haiku-4-5-20251001-v1:0"
+  default     = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
 }
