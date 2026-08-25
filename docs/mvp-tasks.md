@@ -52,17 +52,23 @@ _The safety / infra floor. Must exist before any real user touches the product._
   - **Progress 2026-08-21:** `infra/terraform/modules/ai-wrapper` ships the deployable shell — stub
     Lambda handler + authorizer, API Gateway HTTP API, kill switch, IAM scoped to the real
     data-store/observability resources — applied and verified live in non-prod (401/403/200 all
-    confirmed against the real endpoint). The actual guardrail logic (Bedrock Guardrails call,
-    input/output filtering, rate limiting, kill-switch check, interaction logging) is not yet
-    built — that's the remaining work for this task, as a follow-on application-code effort against
-    the infra contract now in place.
-- [ ] `[P1]` **Build logging & observability pipeline** — due Aug 29
+    confirmed against the real endpoint).
+  - **Progress 2026-08-24:** the real guardrail logic is built and verified live — a real Bedrock
+    Guardrail (content filters, a self-harm denied-topic policy, PII handling), a real Bedrock
+    Converse call with a system-prompt constraint, kill-switch check, and interaction logging.
+    Verified both directions against the real endpoint: a normal prompt returns a real
+    Bedrock-generated response (`guardrail_action: "allowed"`); an unsafe prompt gets
+    `guardrail_action: "blocked"` and lands in the flagged-review queue. Wired into the `apps/web`
+    Guided Mission UI end to end (see Phase 1 note below). **Still open:** per-session/per-child
+    rate limiting isn't implemented yet — the one piece of "input/output filtering + rate limiting +
+    logging" not yet built.
+- [x] `[P1]` **Build logging & observability pipeline** — due Aug 29
   - Every AI interaction logged before any real user touches the product.
-  - **Progress 2026-08-21:** `infra/terraform/modules/observability` ships the pipeline
-    infrastructure — dedicated `ai-interaction-logs` DynamoDB table with a `flagged-index` GSI
-    (100%-review queue) and `child_profile_id-index` GSI, TTL for automated retention, plus
-    CloudWatch alarms — applied and verified live. Not yet logging real interactions, since
-    `ai-wrapper`'s handler logic (above) doesn't exist yet to write to it.
+  - Done 2026-08-24: `infra/terraform/modules/observability`'s pipeline (dedicated
+    `ai-interaction-logs` table, `flagged-index`/`child_profile_id-index` GSIs, TTL, CloudWatch
+    alarms) is now actually logging real interactions from the live `ai-wrapper` handler — confirmed
+    both an allowed and a flagged/blocked interaction land correctly, with `review_status: "pending"`
+    on the flagged one.
 
 ## Phase 1 — MVP Vertical Slice
 _One project family, one track (Guided Missions), working end to end._
@@ -73,11 +79,16 @@ _One project family, one track (Guided Missions), working end to end._
     (`mission → ordered steps → {instruction, prompt scaffold, AI-call spec, safety checkpoint,
     hints, reflection}`), not just the one hardcoded flagship mission — so a second Guided Mission
     is a content change, not new engineering. See `docs/curriculum/skillzy-lab-mvp-research.md`.
-- [ ] `[P1]` **Build flagship scripted project flow** (build-a-page with AI) — due Sep 4
+- [x] `[P1]` **Build flagship scripted project flow** (build-a-page with AI) — due Sep 4
   - Prototype UI already covers this flow; wire it to the real `ai-wrapper` instead of canned facts.
   - **2026-08-18 confirmation:** this prompt-driven, no-code flow is the correct MVP lab format —
     explicit decision made to keep the MVP lab experience away from direct code-writing. See the
     deferred note below re: `docs/curriculum/build-your-first-app.md`.
+  - Done 2026-08-24: `GuidedMission.tsx` calls the real `ai-wrapper` endpoint through a new
+    `apps/web/src/app/api/interact` proxy route (service token stays server-side). Verified live in
+    the browser — real AI response, real guardrail badge, through copy/reflection/publish. Still
+    not real: "publish" only flips UI state, no actual page persistence (`skillzy.lab/my-page` is a
+    static string, not a real route) — that's separate future work, not claimed here.
 - [ ] `[P2]` **Build minimal student client UI** — due Sep 5
   - Prototype dashboard + mission screens exist; connect dashboard → mission and to live data.
 - [ ] `[P2]` **Internal E2E test with design-partner family (Track 1)** — due Sep 9
