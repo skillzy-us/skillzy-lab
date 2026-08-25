@@ -271,6 +271,20 @@ data "aws_iam_policy_document" "handler_permissions" {
     actions   = ["bedrock:ApplyGuardrail"]
     resources = [aws_bedrock_guardrail.ai_wrapper.guardrail_arn]
   }
+
+  # Anthropic models on Bedrock are served through an AWS Marketplace
+  # subscription — confirmed via a real AccessDeniedException on invoke
+  # naming these two actions specifically. Marketplace subscription
+  # permissions aren't resource-scopable to a specific model/guardrail ARN.
+  statement {
+    sid    = "BedrockMarketplaceSubscription"
+    effect = "Allow"
+    actions = [
+      "aws-marketplace:ViewSubscriptions",
+      "aws-marketplace:Subscribe",
+    ]
+    resources = ["*"]
+  }
 }
 
 resource "aws_iam_role_policy" "handler" {
