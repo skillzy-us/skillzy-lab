@@ -242,10 +242,17 @@ data "aws_iam_policy_document" "handler_permissions" {
   # than one ARN. The guardrail is a real resource now — scoped to exactly
   # this one, not a wildcard.
   statement {
-    sid       = "BedrockInvoke"
-    effect    = "Allow"
-    actions   = ["bedrock:InvokeModel"]
-    resources = ["arn:aws:bedrock:*::foundation-model/*"]
+    sid     = "BedrockInvoke"
+    effect  = "Allow"
+    actions = ["bedrock:InvokeModel"]
+    resources = [
+      "arn:aws:bedrock:*::foundation-model/*",
+      # Some models (haiku-4-5 confirmed via a real ValidationException on
+      # invoke) only support on-demand use through a cross-region inference
+      # profile, a distinct resource type from foundation-model — Bedrock
+      # authorizes InvokeModel-via-profile against both ARNs.
+      "arn:aws:bedrock:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:inference-profile/*",
+    ]
   }
 
   statement {
