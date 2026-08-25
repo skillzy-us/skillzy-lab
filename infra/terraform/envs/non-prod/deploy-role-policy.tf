@@ -216,6 +216,7 @@ data "aws_iam_policy_document" "deploy_scoped" {
     effect = "Allow"
     actions = [
       "iam:GetRole",
+      "iam:ListRolePolicies",
       "iam:ListAttachedRolePolicies",
     ]
     resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/github-actions-deploy-nonprod"]
