@@ -4,8 +4,10 @@
 filtering, output filtering, system-prompt constraints, logging requirements, human-review
 sampling rate. Originally due 2026-08-20; most of the technical decisions were made and
 **built and verified live** during the 2026-08-24 session before this doc caught up to them.
-This doc is the write-up of those decisions plus the two still genuinely open (retention window,
-review sampling rate).
+All five sub-decisions are now made; the one open item is the log retention window (section 4),
+which needs a real number, possibly with counsel. Human-review sampling (section 5) and its
+`/internal/review` tool are decided and built as of 2026-08-26, pending the deploy that runs on
+merge to `main`.
 
 **Companion doc:** [`trust-safety-and-compliance.md`](./trust-safety-and-compliance.md) covers
 the *why* — COPPA framing, the five-layer defense-in-depth principle, legal open items. This doc
@@ -136,44 +138,38 @@ the review backlog ever exceeds 30 days. Fix once a real number is confirmed: co
 `ttl = interaction_time + max(retention_days, flagged_hold_days)`, per the TODO already left in
 `modules/observability/main.tf`.
 
-**Open — no review-queue consumer exists.** The `flagged-index` GSI is real and queryable, but
-there is no UI, script, or process that actually reads it yet — reviewing today means a manual
-DynamoDB console query. Fine at zero real users; needs to exist before `mvp-tasks.md`'s Phase 1
-"Internal E2E test with design-partner family" milestone, since that's the first point a flagged
-interaction could plausibly happen to a real (if design-partner) kid.
+**Fixed 2026-08-26 — review-queue consumer.** `services/ai-wrapper/src/review.mjs` (a new Lambda,
+`skillzy-{env}-ai-wrapper-review`) queries `flagged-index` and lets a reviewer mark an item
+`reviewed` or `escalated` with a note. `apps/web`'s `/internal/review` page is the UI — see section
+5 below. Not yet deployed (needs the merge + non-prod CI apply this branch is waiting on).
 
 ## 5. Human-review sampling rate
 
-**Currently implemented:** 100% of guardrail-flagged interactions land in the review queue
-(`review_status: "pending"`, queryable via `flagged-index`) — matches
-`trust-safety-and-compliance.md`'s non-negotiable principle: *"anything a classifier flags gets
-reviewed 100% of the time — never just sampled."*
+**Decided and built 2026-08-26** (approved by Olivia): 100% of guardrail-flagged interactions,
+plus a 5% random sample of clean (`allowed`) Track 1 traffic, land in the review queue. Matches
+`trust-safety-and-compliance.md`'s principle ("sampling scales with track, scripted tracks get
+lighter sampling") with an actual number attached for the one track that exists. Sampling clean
+traffic matters independent of whether the guardrail is working correctly — it's the only way to
+catch a guardrail *false negative* (something genuinely unsafe scored "allowed") and the only
+ongoing signal for whether the system prompt and guardrail thresholds produce good, on-brand
+output, not just "not unsafe" output.
 
-**Not implemented:** any sampling of `allowed`/`cleared` interactions. Today, a normal, guardrail-
-passed interaction is logged but never queued for human review at all — there's no code path that
-marks a random subset of clean traffic for review. This matters independent of the guardrail
-working correctly: it's the only way to catch a guardrail *false negative* (something genuinely
-unsafe that the guardrail scored as "allowed") and the only ongoing signal for whether the system
-prompt and guardrail thresholds are actually producing good, on-brand output — not just "not
-unsafe" output.
+`SAMPLE_RATE_BY_TRACK` in `services/ai-wrapper/src/handler.mjs`: `track_1: 0.05`, everything else
+defaults to `1.0` (100%) until a track's guardrail/system-prompt combo is proven in production. 5%
+is a starting point sized for a small design-partner cohort, not a traffic model — revisit once
+real usage volume exists.
 
-**Proposed rates** (needs Olivia's sign-off — this is a product/ops-capacity call, not a purely
-technical one):
+**Review tool, built same day:** `apps/web`'s `/internal/review` page lists the queue (newest
+first, `review_status: pending`) and lets a reviewer mark each item `Mark OK` or `Escalate` with an
+optional note — backed by the new `review.mjs` Lambda (section 4). Gated by a shared-secret cookie
+(`REVIEW_ACCESS_CODE` env var, `apps/web/src/lib/reviewAuth.ts`) rather than real per-user auth —
+`apps/web` has no Cognito wiring at all yet, and a full login flow was disproportionate scope for
+"just Olivia reviewing, for now." Revisit if/when more reviewers need their own accounts.
 
-| Track | Risk profile | Proposed sample of `cleared` interactions |
-|---|---|---|
-| Track 1 (Guided Missions) | Fully scripted, curated-input, tightly system-prompted — lowest risk | 5% random sample |
-| Future, more open-ended tracks | Freer input, less scoped — higher risk | Start at 100% until the guardrail/system-prompt combo is proven in production, then dial down |
-
-This mirrors `trust-safety-and-compliance.md`'s stated principle ("sampling scales with track,
-scripted tracks get lighter sampling") with an actual number attached for the one track that
-exists. 5% is a starting point sized for a small design-partner cohort, not a traffic model — revisit
-once real usage volume exists.
-
-**Not yet built:** the sampling mechanism itself. Would need `logInteraction()` to compute a random
-sample decision (e.g. a config-driven `sample_rate` per track, `Math.random() < rate`) and set
-`review_status: "pending"` on the sampled subset the same way flagged items are — plus the queue
-consumer from item 4 above to actually act on it.
+**Not yet deployed.** All of this (sampling logic, the review Lambda, the API Gateway routes) needs
+the Terraform apply that runs in CI on merge to `main` — verified locally (typecheck, lint, and the
+login/gating flow against the real deployed `/api/interact` for comparison), but the actual
+`/v1/review-queue` calls will 404 until this branch merges.
 
 ---
 
@@ -184,5 +180,5 @@ consumer from item 4 above to actually act on it.
 | Input filtering | **Decided & built.** Curated-input UI (Track 1) + Bedrock Guardrail (input) + auth/kill-switch gate. Per-child rate limiting still open. |
 | Output filtering | **Decided & built.** Bedrock Guardrail (output) + trace-based classification (never trusts model refusal) + kid-friendly decline messaging. |
 | System-prompt constraints | **Decided & built.** Tight single-purpose prompt, generalized 2026-08-26 to cover any mission topic (was animal-specific and stale against the multi-mission schema). |
-| Logging requirements | **Decided & built, two gaps.** Full-detail DynamoDB log + flagged GSI + CloudWatch alarms exist. Retention window is a placeholder number, and flagged items aren't protected from expiring before review. No review-queue consumer exists yet. |
-| Human-review sampling rate | **Partially decided.** 100% of flagged = decided and built. Sampling of clean traffic has a proposed rate (5% for Track 1) but is not yet built, and needs explicit sign-off since it's a product/ops call. |
+| Logging requirements | **Decided & built, one gap.** Full-detail DynamoDB log + flagged GSI + CloudWatch alarms exist, plus a review-queue consumer (`review.mjs` + `/internal/review`) as of 2026-08-26. Retention window is still a placeholder number, and flagged items aren't protected from expiring before review. |
+| Human-review sampling rate | **Decided & built 2026-08-26.** 100% of flagged + 5% of clean Track 1 traffic, both reviewable via `/internal/review`. Pending deploy (merges via CI on the next merge to `main`). |

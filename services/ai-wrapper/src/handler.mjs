@@ -23,6 +23,21 @@ Keep each fact to one or two sentences.`;
 // number is set, not an answer to that decision.
 const LOG_RETENTION_DAYS = 30;
 
+// Human-review sampling rate for interactions the guardrail did NOT flag —
+// catches guardrail false negatives, per docs/content-safety-architecture.md
+// section 5. Guardrail-flagged interactions are always reviewed at 100% and
+// aren't affected by this. Track 1 is fully scripted/curated-input, hence
+// low; a future, more open-ended track should default higher until proven.
+const SAMPLE_RATE_BY_TRACK = {
+  track_1: 0.05,
+};
+const DEFAULT_SAMPLE_RATE = 1.0;
+
+function shouldSampleForReview(track) {
+  const rate = SAMPLE_RATE_BY_TRACK[track] ?? DEFAULT_SAMPLE_RATE;
+  return Math.random() < rate;
+}
+
 async function isKillSwitchEnabled() {
   const { Parameter } = await ssm.send(
     new GetParameterCommand({ Name: process.env.KILL_SWITCH_PARAM_NAME })
@@ -48,10 +63,17 @@ async function logInteraction({
   promptText,
   responseText,
   guardrailAction,
-  flagged,
+  guardrailFlagged,
 }) {
   const interactionId = randomUUID();
   const ts = new Date().toISOString();
+
+  // Anything the guardrail flagged is reviewed at 100%, always. On top of
+  // that, a random sample of otherwise-clean interactions also goes to
+  // review — the only way to catch a guardrail false negative, not just
+  // confirm the guardrail agrees with itself.
+  const sampled = !guardrailFlagged && shouldSampleForReview(track);
+  const needsReview = guardrailFlagged || sampled;
 
   const item = {
     session_id: sessionId,
@@ -62,17 +84,28 @@ async function logInteraction({
     prompt_text: promptText,
     response_text: responseText,
     guardrail_action: guardrailAction,
-    review_status: flagged ? "pending" : "cleared",
+    review_status: needsReview ? "pending" : "cleared",
     ttl: Math.floor(Date.now() / 1000) + LOG_RETENTION_DAYS * 24 * 60 * 60,
   };
 
   // Sparse GSI by design (modules/observability) — only written when true,
-  // so the flagged-index only ever holds the review queue.
-  if (flagged) {
+  // so the flagged-index only ever holds the review queue (both
+  // guardrail-flagged and sampled-clean items land here; review_reason below
+  // is how the review UI tells them apart).
+  if (needsReview) {
     item.flagged = "true";
+    item.review_reason = guardrailFlagged ? "guardrail" : "sample";
   }
 
   await ddb.send(new PutCommand({ TableName: process.env.AI_LOG_TABLE_NAME, Item: item }));
+
+  // Structured log line for the flagged-rate-spike CloudWatch alarm
+  // (modules/observability's log-metric-filter expects `flagged: true` on
+  // the Lambda's own stdout). Deliberately guardrail-only, not sampled —
+  // that alarm is a probing-attempt signal, and folding in the sample rate
+  // would make it fire on ordinary traffic volume instead.
+  console.log(JSON.stringify({ interaction_id: interactionId, flagged: guardrailFlagged }));
+
   return interactionId;
 }
 
@@ -152,7 +185,7 @@ export const handler = async (event) => {
     promptText,
     responseText,
     guardrailAction,
-    flagged,
+    guardrailFlagged: flagged,
   });
 
   return jsonResponse(200, {

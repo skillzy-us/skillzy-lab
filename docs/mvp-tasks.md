@@ -51,15 +51,17 @@ _The safety / infra floor. Must exist before any real user touches the product._
       `services/ai-wrapper/src/handler.mjs` 2026-08-26 so it correctly covers every mission.
   - [x] `[P1]` Define logging requirements — Aug 19
     - Full-detail DynamoDB log + `flagged-index`/`child_profile_id-index` GSIs + CloudWatch alarms
-      documented. Two open gaps flagged in the spec, not yet fixed: the 30-day retention window is
-      still a placeholder number (needs a real decision, possibly with counsel), and flagged items
-      aren't protected from expiring before a human reviews them if the queue ever backlogs past
-      that window.
-  - [ ] `[P1]` Define human-review sampling rate — Aug 19
-    - 100% of flagged interactions is decided and built. Sampling of *clean* traffic (to catch
-      guardrail false negatives) is proposed in the spec — 5% for Track 1 — but needs Olivia's
-      sign-off (product/ops-capacity call) and isn't built yet. Leaving this sub-item open until
-      both land.
+      documented. One open gap, not yet fixed: the 30-day retention window is still a placeholder
+      number (needs a real decision, possibly with counsel) and flagged items aren't protected from
+      expiring before a human reviews them if the queue ever backlogs past that window.
+  - [x] `[P1]` Define human-review sampling rate — Aug 19
+    - Done 2026-08-26, approved by Olivia: 100% of guardrail-flagged interactions + a 5% random
+      sample of clean Track 1 traffic (`SAMPLE_RATE_BY_TRACK` in `handler.mjs`). Built alongside a
+      review tool: new `services/ai-wrapper/src/review.mjs` Lambda (list + resolve the queue) and
+      `apps/web`'s `/internal/review` page (gated by a shared-secret cookie — see
+      `content-safety-architecture.md` section 5 for why that's proportionate for now). On branch
+      `feat/human-review-sampling`, verified locally (typecheck/lint/login flow); the actual
+      `/v1/review-queue` API needs the Terraform apply that runs in CI on merge to `main`.
 - [x] `[P1]` **Build data model v0** (student profile, session logs, track field) — due Aug 20
   - Done 2026-08-21: `infra/terraform/modules/data-store` — single-table DynamoDB design
     (`skillzy-{env}-app-data`) covering users, child profiles, sessions, and consent records, with
