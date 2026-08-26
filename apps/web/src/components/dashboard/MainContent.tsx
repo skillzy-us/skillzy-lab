@@ -1,3 +1,4 @@
+import Link from "next/link";
 import ChipSprite from "@/components/mascot/ChipSprite";
 import {
   CONTINUE_LAB,
@@ -50,7 +51,8 @@ function ContinueLabHero() {
           {CONTINUE_LAB.description}
         </p>
         <div className="flex items-center gap-4">
-          <button
+          <Link
+            href="/prototypes/track-1-guided-mission"
             className="rounded-full px-7 py-3 font-heading text-[15px] font-bold text-[oklch(35%_0.14_340)]"
             style={{
               background: "oklch(96% 0.02 80)",
@@ -58,7 +60,7 @@ function ContinueLabHero() {
             }}
           >
             Resume lab →
-          </button>
+          </Link>
           <div className="max-w-[220px] flex-1">
             <div className="mb-1 flex justify-between text-xs font-bold text-[oklch(92%_0.03_340)]">
               <span>Progress</span>
