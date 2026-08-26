@@ -1,11 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { ANIMALS, REFLECTION_OPTIONS, type Animal } from "@/lib/missions";
+import { useMemo, useRef, useState } from "react";
+import {
+  MISSIONS,
+  buildPromptText,
+  missionTotalXp,
+  type Mission,
+  type PickerOption,
+} from "@/lib/missions";
 
 type Step =
+  | "mission-select"
   | "intro"
-  | "pick-animal"
+  | "pick-topic"
   | "prompt"
   | "filtering"
   | "response"
@@ -14,8 +21,7 @@ type Step =
   | "published";
 
 const STEP_ORDER: Step[] = [
-  "intro",
-  "pick-animal",
+  "pick-topic",
   "prompt",
   "filtering",
   "response",
@@ -48,17 +54,35 @@ function ProgressDots({ step }: { step: Step }) {
   );
 }
 
+function XpPill({ xp }: { xp: number }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
+      ⚡ {xp} XP
+    </span>
+  );
+}
+
 function Shell({
   children,
   step,
+  xp,
+  showXp,
 }: {
   children: React.ReactNode;
   step: Step;
+  xp: number;
+  showXp: boolean;
 }) {
+  const showDots = step !== "mission-select" && step !== "intro";
   return (
     <div className="flex min-h-full flex-1 flex-col items-center justify-center bg-gradient-to-b from-fuchsia-50 via-white to-white px-4 py-10">
       <div className="w-full max-w-xl">
-        {step !== "intro" && (
+        {showXp && (
+          <div className="mb-3 flex justify-end">
+            <XpPill xp={xp} />
+          </div>
+        )}
+        {showDots && (
           <div className="mb-6">
             <ProgressDots step={step} />
           </div>
@@ -119,25 +143,127 @@ function BigButton({
 
 type GuardrailAction = "allowed" | "blocked" | "modified";
 
+/**
+ * Fire-and-forget telemetry for a finished mission (hints used, time to
+ * complete, reflection answers). This is a placeholder sink, not durable
+ * storage — see apps/web/src/app/api/mission-events/route.ts for why, and
+ * docs/mvp-tasks.md / docs/curriculum/skillzy-lab-mvp-research.md for the
+ * real backend logging this is meant to make easy to wire in later.
+ */
+function logMissionEvent(payload: Record<string, unknown>) {
+  fetch("/api/mission-events", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  }).catch(() => {
+    // Best-effort only — never block the kid's flow on telemetry.
+  });
+}
+
+function MissionSelect({ onPick }: { onPick: (mission: Mission) => void }) {
+  return (
+    <div className="flex flex-col items-center gap-6 text-center">
+      <TrackBadge />
+      <h1 className="text-2xl font-extrabold text-zinc-900 sm:text-3xl">
+        Choose a Guided Mission
+      </h1>
+      <p className="max-w-sm text-zinc-600">
+        Every mission works the same way: pick a topic, ask the AI, then
+        publish what you made.
+      </p>
+      <div className="grid w-full gap-4 sm:grid-cols-2">
+        {MISSIONS.map((mission) => (
+          <button
+            key={mission.id}
+            onClick={() => onPick(mission)}
+            className="flex flex-col items-center gap-2 rounded-2xl border-2 border-zinc-100 p-5 text-center transition-colors hover:border-fuchsia-300 hover:bg-fuchsia-50"
+          >
+            <span className="text-4xl">{mission.emoji}</span>
+            <span className="font-bold text-zinc-900">{mission.title}</span>
+            <span className="text-xs text-zinc-500">{mission.tagline}</span>
+            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700">
+              ⚡ {missionTotalXp(mission)} XP
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function GuidedMission() {
-  const [step, setStep] = useState<Step>("intro");
-  const [animal, setAnimal] = useState<Animal | null>(null);
-  const [reflection, setReflection] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>("mission-select");
+  const [mission, setMission] = useState<Mission | null>(null);
+  const [topic, setTopic] = useState<PickerOption | null>(null);
+  const [blankValues, setBlankValues] = useState<Record<string, number>>({});
+  const [reflectionAnswers, setReflectionAnswers] = useState<Record<string, string>>({});
   const [responseText, setResponseText] = useState<string | null>(null);
   const [guardrailAction, setGuardrailAction] = useState<GuardrailAction | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [xp, setXp] = useState(0);
+  const [hintIndex, setHintIndex] = useState(-1);
+  const missionStartedAt = useRef<number | null>(null);
 
-  function reset() {
-    setStep("intro");
-    setAnimal(null);
-    setReflection(null);
+  function resetMissionState() {
+    setTopic(null);
+    setBlankValues({});
+    setReflectionAnswers({});
     setResponseText(null);
     setGuardrailAction(null);
     setError(null);
+    setXp(0);
+    setHintIndex(-1);
+    missionStartedAt.current = null;
   }
 
+  function chooseMission(m: Mission) {
+    resetMissionState();
+    setMission(m);
+    setStep("intro");
+  }
+
+  function backToMissionSelect() {
+    resetMissionState();
+    setMission(null);
+    setStep("mission-select");
+  }
+
+  function restartSameMission() {
+    if (!mission) return;
+    resetMissionState();
+    setStep("intro");
+  }
+
+  function startMission() {
+    missionStartedAt.current = Date.now();
+    setStep("pick-topic");
+  }
+
+  function confirmTopic() {
+    if (!mission || !topic) return;
+    setXp((x) => x + mission.xp.pickTopic);
+    setStep("prompt");
+  }
+
+  function cycleBlank(id: string, optionsLength: number) {
+    setBlankValues((prev) => ({
+      ...prev,
+      [id]: ((prev[id] ?? 0) + 1) % optionsLength,
+    }));
+  }
+
+  function revealNextHint() {
+    if (!mission) return;
+    setHintIndex((i) => Math.min(i + 1, mission.hints.length - 1));
+  }
+
+  const promptText = useMemo(() => {
+    if (!mission || !topic) return "";
+    return buildPromptText(mission, topic, blankValues);
+  }, [mission, topic, blankValues]);
+
   async function startFiltering() {
-    if (!animal) return;
+    if (!mission || !topic) return;
     setStep("filtering");
     setError(null);
 
@@ -145,9 +271,7 @@ export default function GuidedMission() {
       const res = await fetch("/api/interact", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          prompt_text: `Tell me 3 fun facts about a ${animal.name}`,
-        }),
+        body: JSON.stringify({ prompt_text: promptText }),
       });
       const data = await res.json();
 
@@ -159,6 +283,7 @@ export default function GuidedMission() {
 
       setResponseText(data.response_text);
       setGuardrailAction(data.guardrail_action);
+      setXp((x) => x + mission.xp.askAI);
       setStep("response");
     } catch {
       setError("Couldn't reach the AI right now — try again.");
@@ -166,81 +291,157 @@ export default function GuidedMission() {
     }
   }
 
+  const reflectionValid = useMemo(() => {
+    if (!mission) return false;
+    return mission.reflectionQuestions.every((q) => {
+      const answer = reflectionAnswers[q.id] ?? "";
+      if (q.kind === "choice") return answer.length > 0;
+      return answer.trim().length >= q.minLength;
+    });
+  }, [mission, reflectionAnswers]);
+
+  function publish() {
+    if (!mission || !topic || !reflectionValid) return;
+    const finalXp = xp + mission.xp.reflection + mission.xp.publish;
+    setXp(finalXp);
+
+    logMissionEvent({
+      mission_id: mission.id,
+      topic_id: topic.id,
+      prompt_text: promptText,
+      guardrail_action: guardrailAction,
+      hints_used: hintIndex + 1,
+      time_to_complete_ms: missionStartedAt.current
+        ? Date.now() - missionStartedAt.current
+        : null,
+      reflection: reflectionAnswers,
+      xp_earned: finalXp,
+    });
+
+    setStep("published");
+  }
+
+  if (!mission) {
+    return (
+      <Shell step={step} xp={0} showXp={false}>
+        <MissionSelect onPick={chooseMission} />
+      </Shell>
+    );
+  }
+
   return (
-    <Shell step={step}>
+    <Shell step={step} xp={xp} showXp={step !== "intro"}>
       {step === "intro" && (
         <div className="flex flex-col items-center gap-5 text-center">
           <TrackBadge />
-          <div className="text-5xl">🌐</div>
+          <div className="text-5xl">{mission.emoji}</div>
           <h1 className="text-2xl font-extrabold text-zinc-900 sm:text-3xl">
-            Build a Fun Animal Facts Page
+            {mission.title}
           </h1>
-          <p className="max-w-sm text-zinc-600">
-            Ask an AI for 3 fun facts about an animal you pick, then publish
-            your very own page!
-          </p>
+          <p className="max-w-sm text-zinc-600">{mission.tagline}</p>
           <div className="w-full pt-2">
-            <BigButton onClick={() => setStep("pick-animal")}>
-              Start Mission 🚀
-            </BigButton>
+            <BigButton onClick={startMission}>Start Mission 🚀</BigButton>
           </div>
+          <button
+            onClick={backToMissionSelect}
+            className="text-sm font-medium text-zinc-400 hover:text-zinc-600"
+          >
+            ← Choose a different mission
+          </button>
         </div>
       )}
 
-      {step === "pick-animal" && (
+      {step === "pick-topic" && (
         <div className="flex flex-col gap-6">
           <div className="text-center">
-            <h2 className="text-xl font-bold text-zinc-900">
-              Pick an animal from this list
-            </h2>
-            <p className="mt-1 text-sm text-zinc-500">
-              Which one do you want to learn about?
-            </p>
+            <h2 className="text-xl font-bold text-zinc-900">{mission.pickerLabel}</h2>
+            <p className="mt-1 text-sm text-zinc-500">{mission.pickerHint}</p>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            {ANIMALS.map((a) => (
+            {mission.pickerOptions.map((option) => (
               <button
-                key={a.id}
-                onClick={() => setAnimal(a)}
+                key={option.id}
+                onClick={() => setTopic(option)}
                 className={`flex flex-col items-center gap-1 rounded-2xl border-2 p-4 transition-colors ${
-                  animal?.id === a.id
+                  topic?.id === option.id
                     ? "border-fuchsia-500 bg-fuchsia-50"
                     : "border-zinc-100 hover:border-fuchsia-200"
                 }`}
               >
-                <span className="text-3xl">{a.emoji}</span>
+                <span className="text-3xl">{option.emoji}</span>
                 <span className="text-sm font-semibold capitalize text-zinc-700">
-                  {a.name}
+                  {option.label}
                 </span>
               </button>
             ))}
           </div>
-          <BigButton onClick={() => setStep("prompt")} disabled={!animal}>
-            Next
+          <BigButton onClick={confirmTopic} disabled={!topic}>
+            Next {topic && `(+${mission.xp.pickTopic} XP)`}
           </BigButton>
         </div>
       )}
 
-      {step === "prompt" && animal && (
+      {step === "prompt" && topic && (
         <div className="flex flex-col gap-6 text-center">
-          <h2 className="text-xl font-bold text-zinc-900">
-            Here&apos;s your prompt
-          </h2>
-          <div className="rounded-2xl bg-zinc-50 p-5 text-lg text-zinc-800">
-            Ask the AI to write 3 fun facts about a{" "}
-            <span className="inline-flex items-center gap-1 rounded-full bg-fuchsia-100 px-3 py-1 font-bold text-fuchsia-700">
-              {animal.emoji} {animal.name}
-            </span>
+          <h2 className="text-xl font-bold text-zinc-900">Here&apos;s your prompt</h2>
+          <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 rounded-2xl bg-zinc-50 p-5 text-lg text-zinc-800">
+            {mission.promptSegments.map((segment, i) => {
+              if (segment.type === "text") {
+                return <span key={i}>{segment.value}</span>;
+              }
+              if (segment.type === "topic") {
+                return (
+                  <span
+                    key={i}
+                    className="inline-flex items-center gap-1 rounded-full bg-fuchsia-100 px-3 py-1 font-bold text-fuchsia-700"
+                  >
+                    {topic.emoji} {topic.label}
+                  </span>
+                );
+              }
+              const value =
+                segment.options[(blankValues[segment.id] ?? 0) % segment.options.length];
+              return (
+                <button
+                  key={segment.id}
+                  onClick={() => cycleBlank(segment.id, segment.options.length)}
+                  title="Tap to change this word"
+                  className="inline-flex items-center gap-1 rounded-full border-2 border-dashed border-fuchsia-300 bg-white px-3 py-1 font-bold text-fuchsia-600 transition-colors hover:bg-fuchsia-50"
+                >
+                  {value} ✎
+                </button>
+              );
+            })}
           </div>
           <p className="text-sm text-zinc-500">
-            This is exactly what gets sent to the AI — nothing else.
+            Tap the dashed words to change them — this is exactly what gets
+            sent to the AI.
           </p>
+
+          <div className="flex flex-col items-center gap-2">
+            {hintIndex >= 0 && (
+              <p className="rounded-xl bg-fuchsia-50 p-3 text-left text-sm text-fuchsia-700">
+                💡 {mission.hints[hintIndex]}
+              </p>
+            )}
+            {hintIndex < mission.hints.length - 1 && (
+              <button
+                onClick={revealNextHint}
+                className="text-sm font-semibold text-fuchsia-500 hover:text-fuchsia-700"
+              >
+                {hintIndex === -1 ? "💡 Need an idea?" : "Show me another hint"}
+              </button>
+            )}
+          </div>
+
           {error && (
             <p className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700">
               {error}
             </p>
           )}
-          <BigButton onClick={startFiltering}>Ask the AI 🤖</BigButton>
+          <BigButton onClick={startFiltering}>
+            Ask the AI 🤖 (+{mission.xp.askAI} XP)
+          </BigButton>
         </div>
       )}
 
@@ -256,12 +457,10 @@ export default function GuidedMission() {
         </div>
       )}
 
-      {step === "response" && animal && responseText && (
+      {step === "response" && topic && responseText && (
         <div className="flex flex-col gap-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-zinc-900">
-              The AI&apos;s answer
-            </h2>
+            <h2 className="text-xl font-bold text-zinc-900">The AI&apos;s answer</h2>
             <GuardrailBadge action={guardrailAction} />
           </div>
           <div className="whitespace-pre-line rounded-2xl bg-fuchsia-50 p-4 text-zinc-800">
@@ -273,60 +472,79 @@ export default function GuidedMission() {
         </div>
       )}
 
-      {step === "copy" && animal && responseText && (
+      {step === "copy" && topic && responseText && (
         <div className="flex flex-col gap-5">
           <h2 className="text-center text-xl font-bold text-zinc-900">
             Your page is ready!
           </h2>
           <div className="rounded-2xl border-2 border-dashed border-fuchsia-200 bg-white p-5">
             <div className="mb-3 text-center text-2xl font-extrabold capitalize text-fuchsia-700">
-              {animal.emoji} All About the {animal.name}
+              {topic.emoji} {mission.pageTitle(topic)}
             </div>
-            <div className="whitespace-pre-line text-sm text-zinc-700">
-              {responseText}
-            </div>
+            <div className="whitespace-pre-line text-sm text-zinc-700">{responseText}</div>
           </div>
-          <BigButton onClick={() => setStep("reflection")}>
-            Continue
-          </BigButton>
+          <BigButton onClick={() => setStep("reflection")}>Continue</BigButton>
         </div>
       )}
 
       {step === "reflection" && (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-6">
           <div className="text-center">
             <h2 className="text-xl font-bold text-zinc-900">
               Quick check-in before you publish
             </h2>
             <p className="mt-1 text-sm text-zinc-500">
-              Why did you ask the AI this?
+              This is what shows your grown-up (or teacher) what you learned.
             </p>
           </div>
-          <div className="flex flex-col gap-2">
-            {REFLECTION_OPTIONS.map((option) => (
-              <button
-                key={option}
-                onClick={() => setReflection(option)}
-                className={`rounded-xl border-2 p-3 text-left text-sm font-medium transition-colors ${
-                  reflection === option
-                    ? "border-fuchsia-500 bg-fuchsia-50 text-fuchsia-700"
-                    : "border-zinc-100 text-zinc-700 hover:border-fuchsia-200"
-                }`}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-          <BigButton
-            onClick={() => setStep("published")}
-            disabled={!reflection}
-          >
-            Publish my page 🎉
+
+          {mission.reflectionQuestions.map((q) => (
+            <div key={q.id} className="flex flex-col gap-2">
+              <p className="text-sm font-semibold text-zinc-700">{q.prompt}</p>
+              {q.kind === "choice" ? (
+                <div className="flex flex-col gap-2">
+                  {q.options.map((option) => (
+                    <button
+                      key={option}
+                      onClick={() =>
+                        setReflectionAnswers((prev) => ({ ...prev, [q.id]: option }))
+                      }
+                      className={`rounded-xl border-2 p-3 text-left text-sm font-medium transition-colors ${
+                        reflectionAnswers[q.id] === option
+                          ? "border-fuchsia-500 bg-fuchsia-50 text-fuchsia-700"
+                          : "border-zinc-100 text-zinc-700 hover:border-fuchsia-200"
+                      }`}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <textarea
+                    value={reflectionAnswers[q.id] ?? ""}
+                    onChange={(e) =>
+                      setReflectionAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                    }
+                    placeholder={q.placeholder}
+                    rows={3}
+                    className="w-full rounded-xl border-2 border-zinc-100 p-3 text-sm text-zinc-800 outline-none focus:border-fuchsia-300"
+                  />
+                  <p className="text-right text-xs text-zinc-400">
+                    {(reflectionAnswers[q.id] ?? "").trim().length}/{q.minLength} characters
+                  </p>
+                </>
+              )}
+            </div>
+          ))}
+
+          <BigButton onClick={publish} disabled={!reflectionValid}>
+            Publish my page 🎉 (+{mission.xp.reflection + mission.xp.publish} XP)
           </BigButton>
         </div>
       )}
 
-      {step === "published" && animal && (
+      {step === "published" && topic && (
         <div className="flex flex-col items-center gap-5 text-center">
           <div className="text-6xl">🎉</div>
           <h2 className="text-2xl font-extrabold text-zinc-900">
@@ -334,15 +552,21 @@ export default function GuidedMission() {
           </h2>
           <div className="w-full rounded-2xl border-2 border-fuchsia-200 bg-fuchsia-50 p-5">
             <div className="mb-2 text-lg font-extrabold capitalize text-fuchsia-700">
-              {animal.emoji} All About the {animal.name}
+              {topic.emoji} {mission.pageTitle(topic)}
             </div>
             <p className="text-sm text-zinc-600">
               Live at skillzy.lab/my-page — nice work!
             </p>
           </div>
-          <div className="w-full">
-            <BigButton onClick={reset} variant="secondary">
-              Build another mission
+          <div className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-4 py-1.5 text-sm font-bold text-amber-700">
+            ⚡ {xp} XP earned this mission
+          </div>
+          <div className="grid w-full gap-3 sm:grid-cols-2">
+            <BigButton onClick={restartSameMission} variant="secondary">
+              Try this mission again
+            </BigButton>
+            <BigButton onClick={backToMissionSelect} variant="secondary">
+              Choose another mission
             </BigButton>
           </div>
         </div>
