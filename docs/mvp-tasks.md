@@ -32,13 +32,34 @@ _The safety / infra floor. Must exist before any real user touches the product._
     2026-08-21 (see IAM scoping note under Phase 0 infra items above). Prod's deploy role is still on
     `AdministratorAccess`, pending prod's modules actually being applied first. Leaving open until
     prod is closed out too.
-- [ ] `[P1]` **Write content safety architecture spec** — due Aug 20 _(hard deadline Aug 20)_
+- [x] `[P1]` **Write content safety architecture spec** — due Aug 20 _(hard deadline Aug 20, missed)_
   - The single most important Phase 0 artifact. Covers the five sub-decisions below.
-  - [ ] `[P1]` Define input filtering approach — Aug 19
-  - [ ] `[P1]` Define output filtering approach — Aug 19
-  - [ ] `[P1]` Define system-prompt constraints on the model — Aug 19
-  - [ ] `[P1]` Define logging requirements — Aug 19
+  - Done 2026-08-26: [`docs/content-safety-architecture.md`](./content-safety-architecture.md) —
+    most of the underlying decisions were already built during the 2026-08-24 session (real
+    Bedrock Guardrail, real handler logic); this doc is the write-up, cross-referenced to the
+    actual code/Terraform, plus two real gaps it surfaced and one fixed on the spot (see below).
+  - [x] `[P1]` Define input filtering approach — Aug 19
+    - Curated-input UI (Track 1's prompt-blank picker) + Bedrock Guardrail (input, `HIGH`
+      strength) + auth/kill-switch gate. Per-child rate limiting still open (tracked on the
+      AI guardrail wrapper item above).
+  - [x] `[P1]` Define output filtering approach — Aug 19
+    - Bedrock Guardrail (output, `HIGH` strength) + trace-based classification that never trusts
+      the model's own refusal wording.
+  - [x] `[P1]` Define system-prompt constraints on the model — Aug 19
+    - Done, and fixed a real gap while writing the spec: the system prompt was hardcoded to
+      "an animal," stale against `missions.ts`'s multi-mission schema. Generalized to "a topic" in
+      `services/ai-wrapper/src/handler.mjs` 2026-08-26 so it correctly covers every mission.
+  - [x] `[P1]` Define logging requirements — Aug 19
+    - Full-detail DynamoDB log + `flagged-index`/`child_profile_id-index` GSIs + CloudWatch alarms
+      documented. Two open gaps flagged in the spec, not yet fixed: the 30-day retention window is
+      still a placeholder number (needs a real decision, possibly with counsel), and flagged items
+      aren't protected from expiring before a human reviews them if the queue ever backlogs past
+      that window.
   - [ ] `[P1]` Define human-review sampling rate — Aug 19
+    - 100% of flagged interactions is decided and built. Sampling of *clean* traffic (to catch
+      guardrail false negatives) is proposed in the spec — 5% for Track 1 — but needs Olivia's
+      sign-off (product/ops-capacity call) and isn't built yet. Leaving this sub-item open until
+      both land.
 - [x] `[P1]` **Build data model v0** (student profile, session logs, track field) — due Aug 20
   - Done 2026-08-21: `infra/terraform/modules/data-store` — single-table DynamoDB design
     (`skillzy-{env}-app-data`) covering users, child profiles, sessions, and consent records, with
@@ -99,6 +120,17 @@ _One project family, one track (Guided Missions), working end to end._
     static string, not a real route) — that's separate future work, not claimed here.
 - [ ] `[P2]` **Build minimal student client UI** — due Sep 5
   - Prototype dashboard + mission screens exist; connect dashboard → mission and to live data.
+- [ ] `[P2]` **Build Guided Mission difficulty ladder — Tiers 2–5**
+  - Content + schema design proposal in `docs/curriculum/guided-missions-ladder.md` (2026-08-26):
+    Fact Finder → How-To Helper → Compare & Check → Myth Buster → Design Your Own File (capstone).
+    Tier 1 (`animal-facts`, `space-facts`) already built. Needs two backward-compatible schema
+    additions to `apps/web/src/lib/missions.ts` — `selfCheck`/`allowRevise` (Tiers 3–4) and
+    `layoutOptions`/`pageLayout` (Tier 5) — then Tiers 2–5 are content authoring against the
+    existing schema.
+  - **Not required for the Sep 30 ship gate**, which only needs one Guided Mission end-to-end —
+    this is additive content/engagement depth on top of Track engine v0. Timing not yet scheduled.
+  - Mirrored in Todoist (`Skillzy MVP` filter) as a parent task with 6 sub-tasks (the 2 schema
+    additions + one per content tier).
 - [ ] `[P2]` **Internal E2E test with design-partner family (Track 1)** — due Sep 9
   - Phase 1 exit: a real kid completes the mission safely, with logs proving the guardrails worked.
 
