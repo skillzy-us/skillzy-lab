@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
 import { SSMClient, GetParameterCommand } from "@aws-sdk/client-ssm";
 
@@ -36,6 +36,35 @@ const DEFAULT_SAMPLE_RATE = 1.0;
 function shouldSampleForReview(track) {
   const rate = SAMPLE_RATE_BY_TRACK[track] ?? DEFAULT_SAMPLE_RATE;
   return Math.random() < rate;
+}
+
+// Per-child rate limiting — the one piece of "input/output filtering + rate
+// limiting + logging" (docs/trust-safety-and-compliance.md Layer 1) not yet
+// built when this was last touched. Fixed-window counter stored in the
+// existing app-data table (no new infra): one item per child per window,
+// keyed by the window's own start time so a new window is just a new key —
+// no reset step needed — and self-expiring via ttl once the window is long
+// past. 20 requests / 10 minutes is a placeholder sized for a curious kid
+// clicking around, not a traffic model — tune once real usage exists, same
+// as LOG_RETENTION_DAYS and SAMPLE_RATE_BY_TRACK above.
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const RATE_LIMIT_MAX_PER_WINDOW = 20;
+
+async function isRateLimited(childProfileId) {
+  const windowStart = Math.floor(Date.now() / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS;
+  const ttl = Math.floor(windowStart / 1000) + Math.ceil((RATE_LIMIT_WINDOW_MS * 2) / 1000);
+
+  const { Attributes } = await ddb.send(
+    new UpdateCommand({
+      TableName: process.env.APP_DATA_TABLE_NAME,
+      Key: { PK: `CHILD#${childProfileId}`, SK: `RATE_LIMIT#${windowStart}` },
+      UpdateExpression: "ADD request_count :incr SET ttl = if_not_exists(ttl, :ttl)",
+      ExpressionAttributeValues: { ":incr": 1, ":ttl": ttl },
+      ReturnValues: "UPDATED_NEW",
+    })
+  );
+
+  return (Attributes?.request_count ?? 0) > RATE_LIMIT_MAX_PER_WINDOW;
 }
 
 async function isKillSwitchEnabled() {
@@ -144,6 +173,12 @@ export const handler = async (event) => {
   const child = await loadChildProfile(childProfileId);
   if (!child || child.owner_user_id !== ownerUserId || child.suspended_at) {
     return jsonResponse(403, { error: "not authorized for this profile" });
+  }
+
+  if (await isRateLimited(childProfileId)) {
+    return jsonResponse(429, {
+      error: "You've asked a lot of questions! Take a short break and try again in a few minutes.",
+    });
   }
 
   const converseResponse = await bedrock.send(
