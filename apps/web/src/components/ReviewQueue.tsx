@@ -124,17 +124,23 @@ export default function ReviewQueue({
       <div className="space-y-4">
         {items.map((item) => {
           const key = itemKey(item);
+          // review_reason is missing on items logged before this field
+          // existed — fall back to guardrail_action rather than defaulting
+          // an old guardrail-flagged item to the misleading "Random sample"
+          // label (every legacy flagged item was guardrail-caused; sampling
+          // didn't exist yet when it was logged).
+          const isGuardrailFlagged =
+            item.review_reason === "guardrail" ||
+            (!item.review_reason && item.guardrail_action !== "allowed");
           return (
             <div key={key} className="rounded-2xl border border-zinc-200 p-5">
               <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
                 <span
                   className={`rounded-full px-2 py-0.5 font-semibold ${
-                    item.review_reason === "guardrail"
-                      ? "bg-red-100 text-red-700"
-                      : "bg-amber-100 text-amber-700"
+                    isGuardrailFlagged ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"
                   }`}
                 >
-                  {item.review_reason === "guardrail" ? "Guardrail flagged" : "Random sample"}
+                  {isGuardrailFlagged ? "Guardrail flagged" : "Random sample"}
                 </span>
                 <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-zinc-700">
                   {item.guardrail_action}
