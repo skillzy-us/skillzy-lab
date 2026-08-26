@@ -71,6 +71,28 @@ function Shell({
   );
 }
 
+function GuardrailBadge({ action }: { action: "allowed" | "blocked" | "modified" | null }) {
+  if (action === "blocked") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
+        🛡 Blocked by safety filter
+      </span>
+    );
+  }
+  if (action === "modified") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
+        ✓ Filtered & adjusted
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
+      ✓ Filtered safe
+    </span>
+  );
+}
+
 function BigButton({
   onClick,
   children,
@@ -95,22 +117,53 @@ function BigButton({
   );
 }
 
+type GuardrailAction = "allowed" | "blocked" | "modified";
+
 export default function GuidedMission() {
   const [step, setStep] = useState<Step>("intro");
   const [animal, setAnimal] = useState<Animal | null>(null);
   const [reflection, setReflection] = useState<string | null>(null);
+  const [responseText, setResponseText] = useState<string | null>(null);
+  const [guardrailAction, setGuardrailAction] = useState<GuardrailAction | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   function reset() {
     setStep("intro");
     setAnimal(null);
     setReflection(null);
+    setResponseText(null);
+    setGuardrailAction(null);
+    setError(null);
   }
 
-  function startFiltering() {
+  async function startFiltering() {
+    if (!animal) return;
     setStep("filtering");
-    // Simulated safety-check beat — stands in for services/ai-wrapper's
-    // real input/output filtering pass.
-    setTimeout(() => setStep("response"), 1400);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/interact", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          prompt_text: `Tell me 3 fun facts about a ${animal.name}`,
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error ?? "Something went wrong — try again.");
+        setStep("prompt");
+        return;
+      }
+
+      setResponseText(data.response_text);
+      setGuardrailAction(data.guardrail_action);
+      setStep("response");
+    } catch {
+      setError("Couldn't reach the AI right now — try again.");
+      setStep("prompt");
+    }
   }
 
   return (
@@ -182,6 +235,11 @@ export default function GuidedMission() {
           <p className="text-sm text-zinc-500">
             This is exactly what gets sent to the AI — nothing else.
           </p>
+          {error && (
+            <p className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700">
+              {error}
+            </p>
+          )}
           <BigButton onClick={startFiltering}>Ask the AI 🤖</BigButton>
         </div>
       )}
@@ -198,33 +256,24 @@ export default function GuidedMission() {
         </div>
       )}
 
-      {step === "response" && animal && (
+      {step === "response" && animal && responseText && (
         <div className="flex flex-col gap-5">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-zinc-900">
               The AI&apos;s answer
             </h2>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
-              ✓ Filtered safe
-            </span>
+            <GuardrailBadge action={guardrailAction} />
           </div>
-          <ul className="flex flex-col gap-3">
-            {animal.facts.map((fact, i) => (
-              <li
-                key={i}
-                className="rounded-2xl bg-fuchsia-50 p-4 text-zinc-800"
-              >
-                {fact}
-              </li>
-            ))}
-          </ul>
+          <div className="whitespace-pre-line rounded-2xl bg-fuchsia-50 p-4 text-zinc-800">
+            {responseText}
+          </div>
           <BigButton onClick={() => setStep("copy")}>
-            Copy these into my page →
+            Copy this into my page →
           </BigButton>
         </div>
       )}
 
-      {step === "copy" && animal && (
+      {step === "copy" && animal && responseText && (
         <div className="flex flex-col gap-5">
           <h2 className="text-center text-xl font-bold text-zinc-900">
             Your page is ready!
@@ -233,11 +282,9 @@ export default function GuidedMission() {
             <div className="mb-3 text-center text-2xl font-extrabold capitalize text-fuchsia-700">
               {animal.emoji} All About the {animal.name}
             </div>
-            <ul className="list-inside list-disc space-y-2 text-sm text-zinc-700">
-              {animal.facts.map((fact, i) => (
-                <li key={i}>{fact}</li>
-              ))}
-            </ul>
+            <div className="whitespace-pre-line text-sm text-zinc-700">
+              {responseText}
+            </div>
           </div>
           <BigButton onClick={() => setStep("reflection")}>
             Continue
