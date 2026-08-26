@@ -73,12 +73,20 @@ _The safety / infra floor. Must exist before any real user touches the product._
 ## Phase 1 — MVP Vertical Slice
 _One project family, one track (Guided Missions), working end to end._
 
-- [ ] `[P1]` **Build Track engine v0 — Track 1 (Guided Missions) only** — due Sep 2
+- [x] `[P1]` **Build Track engine v0 — Track 1 (Guided Missions) only** — due Sep 2
   - Prototype exists (`apps/web`) with a canned flow. This is the real, data-driven engine.
   - **Scope note (2026-08-18):** build this against a reusable mission content schema
     (`mission → ordered steps → {instruction, prompt scaffold, AI-call spec, safety checkpoint,
     hints, reflection}`), not just the one hardcoded flagship mission — so a second Guided Mission
     is a content change, not new engineering. See `docs/curriculum/skillzy-lab-mvp-research.md`.
+  - Done 2026-08-26: `apps/web/src/lib/missions.ts` now holds the real
+    `mission → topic picker → prompt segments (with cyclable blanks) → hints → reflection
+    questions → XP` schema, with two missions (`animal-facts`, `space-facts`) proving a second
+    mission is content-only. `GuidedMission.tsx` walks any mission through a `mission-select`
+    screen and the full step flow. Verified live in the browser end to end for `animal-facts`
+    (mission-select → topic → real `ai-wrapper`/Bedrock call → guardrail badge → reflection →
+    publish); `space-facts` has typecheck coverage but not yet a live browser pass — see today's
+    session log. PR opened on `fix/wire-resume-lab-button`.
 - [x] `[P1]` **Build flagship scripted project flow** (build-a-page with AI) — due Sep 4
   - Prototype UI already covers this flow; wire it to the real `ai-wrapper` instead of canned facts.
   - **2026-08-18 confirmation:** this prompt-driven, no-code flow is the correct MVP lab format —
