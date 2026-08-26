@@ -32,13 +32,36 @@ _The safety / infra floor. Must exist before any real user touches the product._
     2026-08-21 (see IAM scoping note under Phase 0 infra items above). Prod's deploy role is still on
     `AdministratorAccess`, pending prod's modules actually being applied first. Leaving open until
     prod is closed out too.
-- [ ] `[P1]` **Write content safety architecture spec** — due Aug 20 _(hard deadline Aug 20)_
+- [x] `[P1]` **Write content safety architecture spec** — due Aug 20 _(hard deadline Aug 20, missed)_
   - The single most important Phase 0 artifact. Covers the five sub-decisions below.
-  - [ ] `[P1]` Define input filtering approach — Aug 19
-  - [ ] `[P1]` Define output filtering approach — Aug 19
-  - [ ] `[P1]` Define system-prompt constraints on the model — Aug 19
-  - [ ] `[P1]` Define logging requirements — Aug 19
-  - [ ] `[P1]` Define human-review sampling rate — Aug 19
+  - Done 2026-08-26: [`docs/content-safety-architecture.md`](./content-safety-architecture.md) —
+    most of the underlying decisions were already built during the 2026-08-24 session (real
+    Bedrock Guardrail, real handler logic); this doc is the write-up, cross-referenced to the
+    actual code/Terraform, plus two real gaps it surfaced and one fixed on the spot (see below).
+  - [x] `[P1]` Define input filtering approach — Aug 19
+    - Curated-input UI (Track 1's prompt-blank picker) + Bedrock Guardrail (input, `HIGH`
+      strength) + auth/kill-switch gate. Per-child rate limiting still open (tracked on the
+      AI guardrail wrapper item above).
+  - [x] `[P1]` Define output filtering approach — Aug 19
+    - Bedrock Guardrail (output, `HIGH` strength) + trace-based classification that never trusts
+      the model's own refusal wording.
+  - [x] `[P1]` Define system-prompt constraints on the model — Aug 19
+    - Done, and fixed a real gap while writing the spec: the system prompt was hardcoded to
+      "an animal," stale against `missions.ts`'s multi-mission schema. Generalized to "a topic" in
+      `services/ai-wrapper/src/handler.mjs` 2026-08-26 so it correctly covers every mission.
+  - [x] `[P1]` Define logging requirements — Aug 19
+    - Full-detail DynamoDB log + `flagged-index`/`child_profile_id-index` GSIs + CloudWatch alarms
+      documented. One open gap, not yet fixed: the 30-day retention window is still a placeholder
+      number (needs a real decision, possibly with counsel) and flagged items aren't protected from
+      expiring before a human reviews them if the queue ever backlogs past that window.
+  - [x] `[P1]` Define human-review sampling rate — Aug 19
+    - Done 2026-08-26, approved by Olivia: 100% of guardrail-flagged interactions + a 5% random
+      sample of clean Track 1 traffic (`SAMPLE_RATE_BY_TRACK` in `handler.mjs`). Built alongside a
+      review tool: new `services/ai-wrapper/src/review.mjs` Lambda (list + resolve the queue) and
+      `apps/web`'s `/internal/review` page (gated by a shared-secret cookie — see
+      `content-safety-architecture.md` section 5 for why that's proportionate for now). On branch
+      `feat/human-review-sampling`, verified locally (typecheck/lint/login flow); the actual
+      `/v1/review-queue` API needs the Terraform apply that runs in CI on merge to `main`.
 - [x] `[P1]` **Build data model v0** (student profile, session logs, track field) — due Aug 20
   - Done 2026-08-21: `infra/terraform/modules/data-store` — single-table DynamoDB design
     (`skillzy-{env}-app-data`) covering users, child profiles, sessions, and consent records, with
@@ -73,12 +96,20 @@ _The safety / infra floor. Must exist before any real user touches the product._
 ## Phase 1 — MVP Vertical Slice
 _One project family, one track (Guided Missions), working end to end._
 
-- [ ] `[P1]` **Build Track engine v0 — Track 1 (Guided Missions) only** — due Sep 2
+- [x] `[P1]` **Build Track engine v0 — Track 1 (Guided Missions) only** — due Sep 2
   - Prototype exists (`apps/web`) with a canned flow. This is the real, data-driven engine.
   - **Scope note (2026-08-18):** build this against a reusable mission content schema
     (`mission → ordered steps → {instruction, prompt scaffold, AI-call spec, safety checkpoint,
     hints, reflection}`), not just the one hardcoded flagship mission — so a second Guided Mission
     is a content change, not new engineering. See `docs/curriculum/skillzy-lab-mvp-research.md`.
+  - Done 2026-08-26: `apps/web/src/lib/missions.ts` now holds the real
+    `mission → topic picker → prompt segments (with cyclable blanks) → hints → reflection
+    questions → XP` schema, with two missions (`animal-facts`, `space-facts`) proving a second
+    mission is content-only. `GuidedMission.tsx` walks any mission through a `mission-select`
+    screen and the full step flow. Verified live in the browser end to end for `animal-facts`
+    (mission-select → topic → real `ai-wrapper`/Bedrock call → guardrail badge → reflection →
+    publish); `space-facts` has typecheck coverage but not yet a live browser pass — see today's
+    session log. PR opened on `fix/wire-resume-lab-button`.
 - [x] `[P1]` **Build flagship scripted project flow** (build-a-page with AI) — due Sep 4
   - Prototype UI already covers this flow; wire it to the real `ai-wrapper` instead of canned facts.
   - **2026-08-18 confirmation:** this prompt-driven, no-code flow is the correct MVP lab format —
@@ -91,6 +122,17 @@ _One project family, one track (Guided Missions), working end to end._
     static string, not a real route) — that's separate future work, not claimed here.
 - [ ] `[P2]` **Build minimal student client UI** — due Sep 5
   - Prototype dashboard + mission screens exist; connect dashboard → mission and to live data.
+- [ ] `[P2]` **Build Guided Mission difficulty ladder — Tiers 2–5**
+  - Content + schema design proposal in `docs/curriculum/guided-missions-ladder.md` (2026-08-26):
+    Fact Finder → How-To Helper → Compare & Check → Myth Buster → Design Your Own File (capstone).
+    Tier 1 (`animal-facts`, `space-facts`) already built. Needs two backward-compatible schema
+    additions to `apps/web/src/lib/missions.ts` — `selfCheck`/`allowRevise` (Tiers 3–4) and
+    `layoutOptions`/`pageLayout` (Tier 5) — then Tiers 2–5 are content authoring against the
+    existing schema.
+  - **Not required for the Sep 30 ship gate**, which only needs one Guided Mission end-to-end —
+    this is additive content/engagement depth on top of Track engine v0. Timing not yet scheduled.
+  - Mirrored in Todoist (`Skillzy MVP` filter) as a parent task with 6 sub-tasks (the 2 schema
+    additions + one per content tier).
 - [ ] `[P2]` **Internal E2E test with design-partner family (Track 1)** — due Sep 9
   - Phase 1 exit: a real kid completes the mission safely, with logs proving the guardrails worked.
 

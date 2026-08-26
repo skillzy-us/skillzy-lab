@@ -25,6 +25,7 @@ resource "null_resource" "lambda_build" {
     package_json = filesha256("${path.module}/../../../../services/ai-wrapper/package.json")
     handler      = filesha256("${path.module}/../../../../services/ai-wrapper/src/handler.mjs")
     authorizer   = filesha256("${path.module}/../../../../services/ai-wrapper/src/authorizer.mjs")
+    review       = filesha256("${path.module}/../../../../services/ai-wrapper/src/review.mjs")
     always_run   = timestamp()
   }
 
@@ -35,7 +36,7 @@ resource "null_resource" "lambda_build" {
       rm -rf build
       mkdir -p build
       cp package.json build/package.json
-      cp src/handler.mjs src/authorizer.mjs build/
+      cp src/handler.mjs src/authorizer.mjs src/review.mjs build/
       cd build
       npm install --omit=dev --no-audit --no-fund
     EOT
@@ -90,6 +91,14 @@ resource "aws_ssm_parameter" "kill_switch" {
 
 resource "aws_cloudwatch_log_group" "authorizer" {
   name              = "/aws/lambda/skillzy-${var.environment}-ai-wrapper-authorizer"
+  retention_in_days = 90
+}
+
+# The review-queue Lambda's own log group — same reasoning as the
+# authorizer's above (pre-created, controlled retention, since the main
+# handler's group is the only one modules/observability pre-creates).
+resource "aws_cloudwatch_log_group" "review" {
+  name              = "/aws/lambda/skillzy-${var.environment}-ai-wrapper-review"
   retention_in_days = 90
 }
 
@@ -204,11 +213,18 @@ resource "aws_iam_role" "handler" {
 }
 
 data "aws_iam_policy_document" "handler_permissions" {
+  # Shared by both Lambdas that use this role: the main /v1/interact handler
+  # and the review-queue Lambda below (review.mjs) — same DynamoDB access
+  # requirements (Query + UpdateItem on the same table), so reusing this role
+  # avoids a near-duplicate policy for one small extra function.
   statement {
-    sid       = "Logs"
-    effect    = "Allow"
-    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-    resources = ["arn:aws:logs:*:*:log-group:/aws/lambda/skillzy-${var.environment}-ai-wrapper:*"]
+    sid     = "Logs"
+    effect  = "Allow"
+    actions = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = [
+      "arn:aws:logs:*:*:log-group:/aws/lambda/skillzy-${var.environment}-ai-wrapper:*",
+      "arn:aws:logs:*:*:log-group:/aws/lambda/skillzy-${var.environment}-ai-wrapper-review:*",
+    ]
   }
 
   statement {
@@ -370,6 +386,30 @@ resource "aws_lambda_function" "authorizer" {
   depends_on = [aws_cloudwatch_log_group.authorizer]
 }
 
+# Review-queue Lambda (review.mjs) — lists and resolves the human-review
+# queue (docs/content-safety-architecture.md section 5): guardrail-flagged
+# interactions (100%) plus a random sample of clean ones. Reuses the handler
+# role since it needs the exact same DynamoDB permissions already granted
+# there, rather than a near-duplicate role for one small function.
+resource "aws_lambda_function" "review" {
+  function_name    = "skillzy-${var.environment}-ai-wrapper-review"
+  role             = aws_iam_role.handler.arn
+  handler          = "review.handler"
+  runtime          = "nodejs20.x"
+  filename         = data.archive_file.lambda_src.output_path
+  source_code_hash = data.archive_file.lambda_src.output_base64sha256
+  timeout          = 10
+  memory_size      = 256
+
+  environment {
+    variables = {
+      AI_LOG_TABLE_NAME = var.ai_log_table_name
+    }
+  }
+
+  depends_on = [aws_cloudwatch_log_group.review]
+}
+
 # ---------------------------------------------------------------------------
 # API Gateway HTTP API — server-to-server only, fronts the handler behind the
 # service-token authorizer. No VPC anywhere in this stack (DynamoDB, Bedrock,
@@ -407,6 +447,29 @@ resource "aws_apigatewayv2_route" "interact" {
   api_id             = aws_apigatewayv2_api.ai_wrapper.id
   route_key          = "POST /v1/interact"
   target             = "integrations/${aws_apigatewayv2_integration.interact.id}"
+  authorization_type = "CUSTOM"
+  authorizer_id      = aws_apigatewayv2_authorizer.service_token.id
+}
+
+resource "aws_apigatewayv2_integration" "review_queue" {
+  api_id                 = aws_apigatewayv2_api.ai_wrapper.id
+  integration_type       = "AWS_PROXY"
+  integration_uri        = aws_lambda_function.review.invoke_arn
+  payload_format_version = "2.0"
+}
+
+resource "aws_apigatewayv2_route" "review_queue_list" {
+  api_id             = aws_apigatewayv2_api.ai_wrapper.id
+  route_key          = "GET /v1/review-queue"
+  target             = "integrations/${aws_apigatewayv2_integration.review_queue.id}"
+  authorization_type = "CUSTOM"
+  authorizer_id      = aws_apigatewayv2_authorizer.service_token.id
+}
+
+resource "aws_apigatewayv2_route" "review_queue_resolve" {
+  api_id             = aws_apigatewayv2_api.ai_wrapper.id
+  route_key          = "POST /v1/review-queue/resolve"
+  target             = "integrations/${aws_apigatewayv2_integration.review_queue.id}"
   authorization_type = "CUSTOM"
   authorizer_id      = aws_apigatewayv2_authorizer.service_token.id
 }
@@ -452,4 +515,12 @@ resource "aws_lambda_permission" "apigw_invoke_authorizer" {
   function_name = aws_lambda_function.authorizer.function_name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_apigatewayv2_api.ai_wrapper.execution_arn}/authorizers/${aws_apigatewayv2_authorizer.service_token.id}"
+}
+
+resource "aws_lambda_permission" "apigw_invoke_review" {
+  statement_id  = "AllowAPIGatewayInvokeReview"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.review.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.ai_wrapper.execution_arn}/*/*"
 }
