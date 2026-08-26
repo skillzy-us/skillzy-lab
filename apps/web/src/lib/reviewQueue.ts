@@ -8,7 +8,9 @@ export type QueueItem = {
   response_text: string;
   guardrail_action: string;
   review_status: string;
-  review_reason: "guardrail" | "sample";
+  // Absent on items logged before this field existed (2026-08-26) — see
+  // ReviewQueue.tsx's fallback for how those legacy items are labeled.
+  review_reason?: "guardrail" | "sample";
 };
 
 export type ReviewQueueResult =
