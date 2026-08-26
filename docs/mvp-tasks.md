@@ -59,9 +59,11 @@ _The safety / infra floor. Must exist before any real user touches the product._
       sample of clean Track 1 traffic (`SAMPLE_RATE_BY_TRACK` in `handler.mjs`). Built alongside a
       review tool: new `services/ai-wrapper/src/review.mjs` Lambda (list + resolve the queue) and
       `apps/web`'s `/internal/review` page (gated by a shared-secret cookie — see
-      `content-safety-architecture.md` section 5 for why that's proportionate for now). On branch
-      `feat/human-review-sampling`, verified locally (typecheck/lint/login flow); the actual
-      `/v1/review-queue` API needs the Terraform apply that runs in CI on merge to `main`.
+      `content-safety-architecture.md` section 5 for why that's proportionate for now). Merged
+      ([PR #17](https://github.com/skillzy-us/skillzy-lab/pull/17)), deployed to non-prod, and
+      verified live: reviewed a real flagged interaction end to end (list → resolve → dropped off
+      the queue). One display bug found and fixed the same day
+      ([PR #18](https://github.com/skillzy-us/skillzy-lab/pull/18)).
 - [x] `[P1]` **Build data model v0** (student profile, session logs, track field) — due Aug 20
   - Done 2026-08-21: `infra/terraform/modules/data-store` — single-table DynamoDB design
     (`skillzy-{env}-app-data`) covering users, child profiles, sessions, and consent records, with
