@@ -6,8 +6,10 @@ sampling rate. Originally due 2026-08-20; most of the technical decisions were m
 **built and verified live** during the 2026-08-24 session before this doc caught up to them.
 All five sub-decisions are now made; the one open item is the log retention window (section 4),
 which needs a real number, possibly with counsel. Human-review sampling (section 5) and its
-`/internal/review` tool are decided and built as of 2026-08-26, pending the deploy that runs on
-merge to `main`.
+`/internal/review` tool were built and deployed to non-prod 2026-08-26, then verified live against
+real data — including a resolve round-trip (Mark OK, item dropped off the queue) and one real
+mislabeling bug found and fixed on the spot (a pre-existing flagged item with no `review_reason`
+was shown as "Random sample" instead of "Guardrail flagged").
 
 **Companion doc:** [`trust-safety-and-compliance.md`](./trust-safety-and-compliance.md) covers
 the *why* — COPPA framing, the five-layer defense-in-depth principle, legal open items. This doc
@@ -141,7 +143,8 @@ the review backlog ever exceeds 30 days. Fix once a real number is confirmed: co
 **Fixed 2026-08-26 — review-queue consumer.** `services/ai-wrapper/src/review.mjs` (a new Lambda,
 `skillzy-{env}-ai-wrapper-review`) queries `flagged-index` and lets a reviewer mark an item
 `reviewed` or `escalated` with a note. `apps/web`'s `/internal/review` page is the UI — see section
-5 below. Not yet deployed (needs the merge + non-prod CI apply this branch is waiting on).
+5 below. Deployed to non-prod and verified live: listed a real flagged item, resolved it, confirmed
+it dropped off the queue.
 
 ## 5. Human-review sampling rate
 
@@ -166,10 +169,12 @@ optional note — backed by the new `review.mjs` Lambda (section 4). Gated by a 
 `apps/web` has no Cognito wiring at all yet, and a full login flow was disproportionate scope for
 "just Olivia reviewing, for now." Revisit if/when more reviewers need their own accounts.
 
-**Not yet deployed.** All of this (sampling logic, the review Lambda, the API Gateway routes) needs
-the Terraform apply that runs in CI on merge to `main` — verified locally (typecheck, lint, and the
-login/gating flow against the real deployed `/api/interact` for comparison), but the actual
-`/v1/review-queue` calls will 404 until this branch merges.
+**Deployed and verified live in non-prod 2026-08-26.** Logged into `/internal/review`, saw a real
+guardrail-flagged interaction from the review queue, resolved it (`Mark OK`), confirmed it dropped
+off the list. Also caught and fixed one real bug in the process: an item logged before
+`review_reason` existed had no such field, and the label defaulted it to "Random sample" instead of
+"Guardrail flagged" — fixed by falling back to `guardrail_action` when `review_reason` is absent
+([PR #18](https://github.com/skillzy-us/skillzy-lab/pull/18)).
 
 ---
 
@@ -181,4 +186,4 @@ login/gating flow against the real deployed `/api/interact` for comparison), but
 | Output filtering | **Decided & built.** Bedrock Guardrail (output) + trace-based classification (never trusts model refusal) + kid-friendly decline messaging. |
 | System-prompt constraints | **Decided & built.** Tight single-purpose prompt, generalized 2026-08-26 to cover any mission topic (was animal-specific and stale against the multi-mission schema). |
 | Logging requirements | **Decided & built, one gap.** Full-detail DynamoDB log + flagged GSI + CloudWatch alarms exist, plus a review-queue consumer (`review.mjs` + `/internal/review`) as of 2026-08-26. Retention window is still a placeholder number, and flagged items aren't protected from expiring before review. |
-| Human-review sampling rate | **Decided & built 2026-08-26.** 100% of flagged + 5% of clean Track 1 traffic, both reviewable via `/internal/review`. Pending deploy (merges via CI on the next merge to `main`). |
+| Human-review sampling rate | **Decided, built & deployed 2026-08-26.** 100% of flagged + 5% of clean Track 1 traffic, both reviewable and resolvable via `/internal/review` — verified live against real non-prod data. |
