@@ -126,8 +126,18 @@ _One project family, one track (Guided Missions), working end to end._
     the browser — real AI response, real guardrail badge, through copy/reflection/publish. Still
     not real: "publish" only flips UI state, no actual page persistence (`skillzy.lab/my-page` is a
     static string, not a real route) — that's separate future work, not claimed here.
-- [ ] `[P2]` **Build minimal student client UI** — due Sep 5
+- [x] `[P2]` **Build minimal student client UI** — due Sep 5
   - Prototype dashboard + mission screens exist; connect dashboard → mission and to live data.
+  - Done 2026-09-09: moved the mission route out of `/prototypes/` to the permanent
+    `/labs/guided-missions`. Dashboard's "Featured labs" and "Continue lab" hero now pull from
+    the real `MISSIONS` content in `lib/missions.ts` (title, tagline, XP) instead of 4 invented
+    labs that linked nowhere; both real missions (`animal-facts`, `space-facts`) are live, working
+    links. Verified in the browser: dashboard → click a mission card → real mission-select screen,
+    clean console, `tsc`/`eslint` clean.
+  - Not done (flagged, not faked): XP/streak/leaderboard/badges are still mock — no persisted
+    per-child progress exists until the Phase 2 household account model lands. The "Learning
+    paths" section (Build Your First App / How AI Thinks / Game Maker Studio) is still decorative
+    placeholder content, out of scope here.
 - [ ] `[P2]` **Build Guided Mission difficulty ladder — Tiers 2–5**
   - Content + schema design proposal in `docs/curriculum/guided-missions-ladder.md` (2026-08-26):
     Fact Finder → How-To Helper → Compare & Check → Myth Buster → Design Your Own File (capstone).

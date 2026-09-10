@@ -1,5 +1,5 @@
 import GuidedMission from "@/components/GuidedMission";
 
-export default function Track1GuidedMissionPrototype() {
+export default function GuidedMissionsPage() {
   return <GuidedMission />;
 }

@@ -52,7 +52,7 @@ function ContinueLabHero() {
         </p>
         <div className="flex items-center gap-4">
           <Link
-            href="/prototypes/track-1-guided-mission"
+            href={CONTINUE_LAB.href}
             className="rounded-full px-7 py-3 font-heading text-[15px] font-bold text-[oklch(35%_0.14_340)]"
             style={{
               background: "oklch(96% 0.02 80)",
@@ -158,8 +158,9 @@ function FeaturedLabs() {
       </div>
       <div className="grid grid-cols-2 gap-4">
         {FEATURED_LABS.map((lab) => (
-          <div
+          <Link
             key={lab.id}
+            href={lab.href}
             className="flex cursor-pointer items-center gap-4 rounded-[18px] bg-lab-card-alt px-5 py-4.5 transition-transform hover:-translate-y-0.5"
           >
             <div
@@ -188,7 +189,7 @@ function FeaturedLabs() {
             <div className="text-xl" style={{ color: lab.accent }}>
               {lab.state}
             </div>
-          </div>
+          </Link>
         ))}
       </div>
     </section>

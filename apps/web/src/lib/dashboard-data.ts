@@ -1,3 +1,5 @@
+import { MISSIONS, missionTotalXp } from "@/lib/missions";
+
 export const STUDENT = {
   name: "Maya",
   fullName: "Maya J.",
@@ -12,18 +14,20 @@ export const STUDENT = {
   labsDone: 18,
 };
 
-// Mock data for the "continue" hero card. Points at the actual MVP lab format
-// (the Track 1 Guided Mission — prompt-driven, no code editor) rather than the
-// Python code-editor "Build Your First App" path, which is deferred/not MVP
-// as of 2026-08-18 (see docs/curriculum/build-your-first-app.md). Wiring this
-// card to actually launch /prototypes/track-1-guided-mission is still open —
-// see the 2026-08-15 session log.
+// Points at the real MVP lab format (the Track 1 Guided Mission —
+// prompt-driven, no code editor) rather than the Python code-editor "Build
+// Your First App" path, which is deferred/not MVP as of 2026-08-18 (see
+// docs/curriculum/build-your-first-app.md). Title/description come from the
+// real mission content in lib/missions.ts; progressPercent is still a
+// placeholder — there's no persisted per-child progress yet (needs the
+// Phase 2 household account model).
+const firstMission = MISSIONS[0];
 export const CONTINUE_LAB = {
   pathLabel: "Guided Missions",
-  title: "Mission: Build an animal fact page",
-  description:
-    "Ask the AI for 3 facts about an animal you pick, then publish your own fact page.",
+  title: `Mission: ${firstMission.title}`,
+  description: firstMission.tagline,
   progressPercent: 55,
+  href: "/labs/guided-missions",
 };
 
 export const DAILY_CHALLENGE = {
@@ -116,7 +120,7 @@ export const LEARNING_PATHS: LearningPath[] = [
 
 export type FeaturedLab = {
   id: string;
-  track: "Explorer" | "Inventor";
+  track: "Guided Mission";
   title: string;
   description: string;
   xpReward: number;
@@ -124,54 +128,29 @@ export type FeaturedLab = {
   accent: string;
   tint: string;
   state: string;
+  href: string;
 };
 
-export const FEATURED_LABS: FeaturedLab[] = [
-  {
-    id: "image-classifier",
-    track: "Explorer",
-    title: "Train an image classifier",
-    description: "Teach AI to tell cats from dogs",
-    xpReward: 120,
-    emoji: "🖼",
-    accent: "oklch(80% 0.13 145)",
-    tint: "oklch(35% 0.08 145)",
-    state: "▶",
-  },
-  {
-    id: "joke-chatbot",
-    track: "Explorer",
-    title: "Build a joke chatbot",
-    description: "Prompts, responses, personality",
-    xpReward: 150,
-    emoji: "💬",
-    accent: "oklch(82% 0.13 340)",
-    tint: "oklch(35% 0.08 340)",
-    state: "◐",
-  },
-  {
-    id: "maze-game",
-    track: "Inventor",
-    title: "Make a maze game",
-    description: "Loops, logic, and levels",
-    xpReward: 200,
-    emoji: "🎮",
-    accent: "oklch(80% 0.13 250)",
-    tint: "oklch(35% 0.08 250)",
-    state: "🔒",
-  },
-  {
-    id: "spot-deepfake",
-    track: "Inventor",
-    title: "Spot the deepfake",
-    description: "Learn how AI images are made",
-    xpReward: 180,
-    emoji: "🔍",
-    accent: "oklch(82% 0.14 40)",
-    tint: "oklch(35% 0.09 40)",
-    state: "🔒",
-  },
+const FEATURED_LAB_COLORS = [
+  { accent: "oklch(80% 0.13 145)", tint: "oklch(35% 0.08 145)" },
+  { accent: "oklch(82% 0.13 340)", tint: "oklch(35% 0.08 340)" },
 ];
+
+// Driven by the real mission content in lib/missions.ts — every mission is
+// playable today (Track 1 has no locked/upcoming missions yet), so all cards
+// link to the live guided-missions route.
+export const FEATURED_LABS: FeaturedLab[] = MISSIONS.map((mission, i) => ({
+  id: mission.id,
+  track: "Guided Mission",
+  title: mission.title,
+  description: mission.tagline,
+  xpReward: missionTotalXp(mission),
+  emoji: mission.emoji,
+  accent: FEATURED_LAB_COLORS[i % FEATURED_LAB_COLORS.length].accent,
+  tint: FEATURED_LAB_COLORS[i % FEATURED_LAB_COLORS.length].tint,
+  state: "▶",
+  href: "/labs/guided-missions",
+}));
 
 export const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", emoji: "◇" },
