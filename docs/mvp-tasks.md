@@ -72,7 +72,7 @@ _The safety / infra floor. Must exist before any real user touches the product._
   - Done 2026-08-21: `infra/terraform/modules/auth` — Cognito user pool for parent/teacher/admin
     roles only; children have no independent credential (profile row owned by an adult, per the
     data-minimization notes in `docs/trust-safety-and-compliance.md`). Applied and verified live.
-- [ ] `[P1]` **Build AI guardrail wrapper service** (`services/ai-wrapper`) — due Aug 27
+- [x] `[P1]` **Build AI guardrail wrapper service** (`services/ai-wrapper`) — due Aug 27
   - Thin wrapper: input/output filtering + rate limiting + logging. Every track routes through it.
   - **Progress 2026-08-21:** `infra/terraform/modules/ai-wrapper` ships the deployable shell — stub
     Lambda handler + authorizer, API Gateway HTTP API, kill switch, IAM scoped to the real
@@ -84,9 +84,13 @@ _The safety / infra floor. Must exist before any real user touches the product._
     Verified both directions against the real endpoint: a normal prompt returns a real
     Bedrock-generated response (`guardrail_action: "allowed"`); an unsafe prompt gets
     `guardrail_action: "blocked"` and lands in the flagged-review queue. Wired into the `apps/web`
-    Guided Mission UI end to end (see Phase 1 note below). **Still open:** per-session/per-child
-    rate limiting isn't implemented yet — the one piece of "input/output filtering + rate limiting +
-    logging" not yet built.
+    Guided Mission UI end to end (see Phase 1 note below).
+  - Done 2026-08-26: per-child rate limiting — the last open piece — is built.
+    `handler.mjs`'s `isRateLimited()` is a fixed-window counter in the existing app-data table (no
+    new infra): 20 requests / 10 minutes per child, self-expiring via `ttl`, no reset step needed
+    since a new window is just a new key. 429s with a kid-friendly message before the Bedrock call
+    ever happens. 20/10min is a placeholder like the other untuned numbers in this file — revisit
+    once real traffic exists.
 - [x] `[P1]` **Build logging & observability pipeline** — due Aug 29
   - Every AI interaction logged before any real user touches the product.
   - Done 2026-08-24: `infra/terraform/modules/observability`'s pipeline (dedicated

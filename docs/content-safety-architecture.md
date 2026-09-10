@@ -9,7 +9,8 @@ which needs a real number, possibly with counsel. Human-review sampling (section
 `/internal/review` tool were built and deployed to non-prod 2026-08-26, then verified live against
 real data — including a resolve round-trip (Mark OK, item dropped off the queue) and one real
 mislabeling bug found and fixed on the spot (a pre-existing flagged item with no `review_reason`
-was shown as "Random sample" instead of "Guardrail flagged").
+was shown as "Random sample" instead of "Guardrail flagged"). Per-child rate limiting (section 1),
+the last gap this doc originally flagged, was also fixed 2026-08-26.
 
 **Companion doc:** [`trust-safety-and-compliance.md`](./trust-safety-and-compliance.md) covers
 the *why* — COPPA framing, the five-layer defense-in-depth principle, legal open items. This doc
@@ -48,12 +49,18 @@ Three layers, applied in order, before a prompt reaches the model:
    can disable all AI interactions instantly with no deploy. Both are input-side gates in the
    sense that a bad request never reaches Bedrock at all.
 
-**Known gap — rate limiting.** `trust-safety-and-compliance.md`'s Layer 1 calls for per-session/
-per-child rate limiting; this is **not implemented**. The only rate limit today is API Gateway's
-global throttle (`throttling_burst_limit = 20`, `throttling_rate_limit = 10` — solo-builder-scale
-defaults, not tuned to real traffic, and not scoped per child). A child hammering the endpoint
-today is only stopped by that shared global ceiling, not anything specific to them. Tracked as an
-open Phase 0 item in `mvp-tasks.md`.
+**Fixed 2026-08-26 — per-child rate limiting.** `trust-safety-and-compliance.md`'s Layer 1 calls
+for per-session/per-child rate limiting; API Gateway's global throttle
+(`throttling_burst_limit = 20`, `throttling_rate_limit = 10`) was the only limit that existed
+before today, and it isn't scoped per child — a global ceiling shared by every kid using the
+product at once. `handler.mjs`'s `isRateLimited()` adds a real per-child limit: a fixed-window
+counter (20 requests / 10 minutes) in the existing app-data table, keyed by
+`CHILD#{id}` / `RATE_LIMIT#{windowStart}` so a new window is just a new key — no reset step, and
+each window self-expires via `ttl` once it's long past. No new infra: reuses the `UpdateItem`
+permission the handler's IAM role already had on that table. Returns 429 with a kid-friendly
+message before the Bedrock call happens, so a rate-limited request never costs a model invocation.
+20/10min is a placeholder, same as the log retention window and sample rate elsewhere in this
+doc — sized for a curious kid clicking around, not a traffic model.
 
 ## 2. Output filtering approach
 
@@ -182,7 +189,7 @@ off the list. Also caught and fixed one real bug in the process: an item logged 
 
 | Sub-decision | Status |
 |---|---|
-| Input filtering | **Decided & built.** Curated-input UI (Track 1) + Bedrock Guardrail (input) + auth/kill-switch gate. Per-child rate limiting still open. |
+| Input filtering | **Decided & built.** Curated-input UI (Track 1) + Bedrock Guardrail (input) + auth/kill-switch gate + per-child rate limiting (added 2026-08-26). |
 | Output filtering | **Decided & built.** Bedrock Guardrail (output) + trace-based classification (never trusts model refusal) + kid-friendly decline messaging. |
 | System-prompt constraints | **Decided & built.** Tight single-purpose prompt, generalized 2026-08-26 to cover any mission topic (was animal-specific and stale against the multi-mission schema). |
 | Logging requirements | **Decided & built, one gap.** Full-detail DynamoDB log + flagged GSI + CloudWatch alarms exist, plus a review-queue consumer (`review.mjs` + `/internal/review`) as of 2026-08-26. Retention window is still a placeholder number, and flagged items aren't protected from expiring before review. |
