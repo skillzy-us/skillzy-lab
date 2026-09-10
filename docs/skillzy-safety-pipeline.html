@@ -1,0 +1,558 @@
+<title>The Skillzy Safety Pipeline</title>
+<style>
+  :root {
+    --bg: oklch(97% 0.008 280);
+    --surface: oklch(100% 0 0);
+    --surface-2: oklch(94% 0.014 280);
+    --border: oklch(85% 0.018 280);
+    --ink: oklch(22% 0.02 280);
+    --ink-muted: oklch(45% 0.02 280);
+    --ink-faint: oklch(58% 0.018 280);
+
+    --accent: oklch(52% 0.19 340);
+    --accent-soft: oklch(93% 0.045 340);
+    --accent-line: oklch(80% 0.09 340);
+
+    --safety: oklch(48% 0.13 75);
+    --safety-soft: oklch(93% 0.05 80);
+    --safety-line: oklch(72% 0.13 78);
+    --safety-ink: oklch(38% 0.1 70);
+
+    --data: oklch(46% 0.1 200);
+    --data-soft: oklch(93% 0.035 200);
+
+    --good: oklch(52% 0.13 155);
+    --good-soft: oklch(94% 0.05 155);
+
+    --shadow: 0 1px 2px oklch(20% 0.02 280 / 0.06), 0 8px 24px oklch(20% 0.02 280 / 0.07);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: oklch(17% 0.022 280);
+      --surface: oklch(22% 0.024 280);
+      --surface-2: oklch(26% 0.026 280);
+      --border: oklch(33% 0.03 280);
+      --ink: oklch(94% 0.008 280);
+      --ink-muted: oklch(72% 0.015 280);
+      --ink-faint: oklch(58% 0.016 280);
+
+      --accent: oklch(74% 0.17 340);
+      --accent-soft: oklch(30% 0.075 340);
+      --accent-line: oklch(50% 0.14 340);
+
+      --safety: oklch(80% 0.13 82);
+      --safety-soft: oklch(30% 0.06 78);
+      --safety-line: oklch(60% 0.12 78);
+      --safety-ink: oklch(84% 0.11 84);
+
+      --data: oklch(74% 0.1 200);
+      --data-soft: oklch(28% 0.045 200);
+
+      --good: oklch(76% 0.15 155);
+      --good-soft: oklch(28% 0.06 155);
+
+      --shadow: 0 1px 2px oklch(5% 0 0 / 0.3), 0 12px 32px oklch(5% 0 0 / 0.35);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --bg: oklch(17% 0.022 280);
+    --surface: oklch(22% 0.024 280);
+    --surface-2: oklch(26% 0.026 280);
+    --border: oklch(33% 0.03 280);
+    --ink: oklch(94% 0.008 280);
+    --ink-muted: oklch(72% 0.015 280);
+    --ink-faint: oklch(58% 0.016 280);
+
+    --accent: oklch(74% 0.17 340);
+    --accent-soft: oklch(30% 0.075 340);
+    --accent-line: oklch(50% 0.14 340);
+
+    --safety: oklch(80% 0.13 82);
+    --safety-soft: oklch(30% 0.06 78);
+    --safety-line: oklch(60% 0.12 78);
+    --safety-ink: oklch(84% 0.11 84);
+
+    --data: oklch(74% 0.1 200);
+    --data-soft: oklch(28% 0.045 200);
+
+    --good: oklch(76% 0.15 155);
+    --good-soft: oklch(28% 0.06 155);
+
+    --shadow: 0 1px 2px oklch(5% 0 0 / 0.3), 0 12px 32px oklch(5% 0 0 / 0.35);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 56px 32px 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 44px;
+  }
+
+  /* ---------- masthead ---------- */
+
+  .masthead {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .eyebrow {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .eyebrow .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+
+  .masthead h1 {
+    margin: 0;
+    font-size: clamp(28px, 4vw, 40px);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+    text-wrap: balance;
+    max-width: 20ch;
+  }
+
+  .masthead p {
+    margin: 0;
+    max-width: 62ch;
+    font-size: 16px;
+    line-height: 1.55;
+    color: var(--ink-muted);
+  }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 12px;
+    color: var(--ink-faint);
+  }
+
+  .meta-row span:not(:last-child)::after {
+    content: "·";
+    margin-left: 10px;
+    color: var(--border);
+  }
+
+  /* ---------- diagram card ---------- */
+
+  figure.diagram {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 24px 22px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .diagram-scroll {
+    overflow-x: auto;
+    width: 100%;
+  }
+
+  .diagram-scroll svg {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    color: var(--ink);
+    min-width: 620px;
+  }
+
+  figcaption {
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink-muted);
+    max-width: 74ch;
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+  }
+
+  figcaption strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  /* ---------- status section ---------- */
+
+  .status {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  @media (max-width: 720px) {
+    .status { grid-template-columns: 1fr; }
+  }
+
+  .status-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .status-card h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .status-card.live h2 { color: var(--good); }
+  .status-card.next h2 { color: var(--ink-muted); }
+
+  .status-card h2 .chip {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: currentColor;
+    flex: none;
+  }
+
+  .status-card ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .status-card li {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink);
+    padding-left: 16px;
+    position: relative;
+  }
+
+  .status-card.live li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 7px;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--good);
+  }
+
+  .status-card.next li {
+    color: var(--ink-muted);
+  }
+
+  .status-card.next li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 7px;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    border: 1.5px solid var(--ink-faint);
+  }
+
+  /* ---------- infra strip ---------- */
+
+  .infra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 18px 22px;
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    background: var(--surface-2);
+  }
+
+  .infra-label {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-right: 4px;
+  }
+
+  .infra-chip {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 12px;
+    color: var(--ink-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 12px;
+    white-space: nowrap;
+  }
+
+  /* ---------- svg internals ---------- */
+
+  .box-main rect { fill: var(--surface); stroke: var(--ink-faint); stroke-width: 1.4; }
+  .box-main .title { font-weight: 700; fill: var(--ink); }
+  .box-main .sub { fill: var(--ink-muted); }
+
+  .box-safety rect { fill: var(--surface); stroke: var(--safety-line); stroke-width: 2.25; }
+  .box-safety .title { font-weight: 800; fill: var(--safety-ink); }
+  .box-safety .sub { fill: var(--ink-muted); }
+
+  .box-side rect { fill: var(--surface-2); stroke: var(--border); stroke-width: 1.2; stroke-dasharray: 4 3; }
+  .box-side .title { font-weight: 700; fill: var(--ink-muted); font-size: 12.5px; }
+  .box-side .sub { fill: var(--ink-faint); font-size: 11px; }
+
+  .band-safety { fill: var(--safety-soft); }
+  .band-label { fill: var(--safety-ink); font-family: "IBM Plex Mono", ui-monospace, monospace; letter-spacing: 0.1em; font-weight: 600; }
+
+  .flow-line { stroke: var(--ink-faint); stroke-width: 1.6; fill: none; }
+  .flow-label { fill: var(--ink-muted); font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; }
+
+  .path-allowed { stroke: var(--good); }
+  .path-blocked { stroke: var(--safety-line); }
+  .outcome-allowed { fill: var(--good); font-weight: 700; }
+  .outcome-blocked { fill: var(--safety-ink); font-weight: 700; }
+
+  .return-line { stroke: var(--accent-line); stroke-width: 1.6; fill: none; stroke-dasharray: 1 0; }
+  .return-label { fill: var(--accent); font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; font-weight: 500; }
+
+  /* ---------- print / PDF export ---------- */
+
+  @media print {
+    @page { size: letter portrait; margin: 0.45in; }
+
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+    body { background: var(--bg); }
+
+    .page { padding: 0; gap: 26px; max-width: none; }
+
+    .masthead, figure.diagram, .status-card, .infra {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .status { break-inside: avoid; page-break-inside: avoid; gap: 16px; }
+
+    figure.diagram { box-shadow: none; }
+
+    .diagram-scroll svg { min-width: 0; }
+  }
+</style>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<div class="page">
+
+  <div class="masthead">
+    <div class="eyebrow"><span class="dot"></span>Skillzy &middot; Engineering Update</div>
+    <h1>How a kid&rsquo;s question becomes a safe answer</h1>
+    <p>
+      The real, deployed path a Guided Mission request takes today &mdash; from a kid tapping
+      &ldquo;Ask the AI&rdquo; to a filtered response landing on screen, with every step logged
+      along the way. Nothing here is mocked; this is what&rsquo;s running in AWS right now.
+    </p>
+    <div class="meta-row">
+      <span>Environment: non&#8209;prod (live)</span>
+      <span>Model: Claude Haiku 4.5 via Amazon Bedrock</span>
+      <span>Track 1 &middot; Guided Missions</span>
+    </div>
+  </div>
+
+  <figure class="diagram">
+    <div class="diagram-scroll">
+      <svg viewBox="0 0 1100 1150" role="img" aria-label="Diagram: a kid's request flows from the browser through the Skillzy app, an authenticated API, and an orchestrator Lambda, into a single guarded Bedrock call that checks both the question and the answer; allowed and blocked outcomes both write to an interaction log, blocked ones also enter a review queue, and allowed answers return to the kid.">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="currentColor" />
+          </marker>
+          <marker id="arrow-good" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--good)" />
+          </marker>
+          <marker id="arrow-blocked" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--safety-line)" />
+          </marker>
+          <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--accent-line)" />
+          </marker>
+        </defs>
+
+        <!-- return path: allowed answer back to the kid -->
+        <polyline class="return-line" marker-end="url(#arrow-accent)"
+          points="540,730 1060,730 1060,110 465,110 465,151" />
+        <text class="return-label" x="760" y="100" text-anchor="middle">safe answer shown to the kid</text>
+
+        <!-- 1. browser -->
+        <g class="box-main">
+          <rect x="170" y="40" width="260" height="60" rx="12" />
+          <text class="title" x="300" y="65" text-anchor="middle" font-size="14">Kid&rsquo;s Browser</text>
+          <text class="sub" x="300" y="84" text-anchor="middle" font-size="11.5">opens the Guided Mission</text>
+        </g>
+        <line class="flow-line" x1="300" y1="100" x2="300" y2="151" marker-end="url(#arrow)" />
+        <text class="flow-label" x="316" y="130">clicks &ldquo;Ask the AI&rdquo;</text>
+
+        <!-- 2. app -->
+        <g class="box-main">
+          <rect x="90" y="151" width="420" height="72" rx="12" />
+          <text class="title" x="300" y="182" text-anchor="middle" font-size="14">Skillzy App (Next.js)</text>
+          <text class="sub" x="300" y="202" text-anchor="middle" font-size="11.5">Dashboard + Guided Mission UI</text>
+        </g>
+        <line class="flow-line" x1="300" y1="223" x2="300" y2="263" marker-end="url(#arrow)" />
+
+        <!-- 3. server proxy -->
+        <g class="box-main">
+          <rect x="80" y="263" width="440" height="68" rx="12" />
+          <text class="title" x="300" y="292" text-anchor="middle" font-size="14">Server-Side Proxy</text>
+          <text class="sub" x="300" y="311" text-anchor="middle" font-size="11.5">holds the secret key &mdash; never sent to the browser</text>
+        </g>
+        <line class="flow-line" x1="300" y1="331" x2="300" y2="371" marker-end="url(#arrow)" />
+        <text class="flow-label" x="316" y="356">signed request</text>
+
+        <!-- 4. gateway -->
+        <g class="box-main">
+          <rect x="70" y="371" width="460" height="64" rx="12" />
+          <text class="title" x="300" y="398" text-anchor="middle" font-size="14">API Gateway + Authorizer</text>
+          <text class="sub" x="300" y="417" text-anchor="middle" font-size="11.5">confirms the request really came from our app</text>
+        </g>
+        <line class="flow-line" x1="300" y1="435" x2="300" y2="475" marker-end="url(#arrow)" />
+        <text class="flow-label" x="316" y="460">verified request</text>
+
+        <!-- 5. orchestrator -->
+        <g class="box-main">
+          <rect x="80" y="475" width="440" height="72" rx="12" />
+          <text class="title" x="300" y="506" text-anchor="middle" font-size="14">ai-wrapper Lambda</text>
+          <text class="sub" x="300" y="526" text-anchor="middle" font-size="11.5">loads the kid&rsquo;s profile, checks the kill switch</text>
+        </g>
+
+        <!-- side: kill switch -->
+        <line class="flow-line" x1="520" y1="497" x2="676" y2="463" marker-end="url(#arrow)" />
+        <g class="box-side">
+          <rect x="680" y="433" width="290" height="58" rx="10" />
+          <text class="title" x="825" y="456" text-anchor="middle">Kill Switch (SSM)</text>
+          <text class="sub" x="825" y="474" text-anchor="middle">disables AI for every kid instantly &mdash; no deploy</text>
+        </g>
+
+        <!-- side: profile data -->
+        <line class="flow-line" x1="520" y1="523" x2="676" y2="553" marker-end="url(#arrow)" />
+        <g class="box-side">
+          <rect x="680" y="524" width="290" height="58" rx="10" />
+          <text class="title" x="825" y="547" text-anchor="middle">Kid Profile Data</text>
+          <text class="sub" x="825" y="565" text-anchor="middle">DynamoDB &mdash; who&rsquo;s asking, are they suspended</text>
+        </g>
+
+        <line class="flow-line" x1="300" y1="547" x2="300" y2="592" marker-end="url(#arrow)" />
+        <text class="flow-label" x="316" y="574">prompt + safety rules</text>
+
+        <!-- safety band -->
+        <rect class="band-safety" x="40" y="596" width="1020" height="228" rx="20" />
+        <text class="band-label" x="66" y="626" font-size="11.5">SAFETY CHECKPOINT &mdash; EVERY MESSAGE PASSES THROUGH HERE</text>
+
+        <g class="box-safety">
+          <rect x="60" y="656" width="480" height="100" rx="14" />
+          <text class="title" x="300" y="692" text-anchor="middle" font-size="15.5">Bedrock Guardrail + Claude</text>
+          <text class="sub" x="300" y="714" text-anchor="middle" font-size="12">filters the question <tspan font-weight="700" fill="var(--ink)">and</tspan> the answer</text>
+          <text class="sub" x="300" y="732" text-anchor="middle" font-size="12">before anything reaches the kid</text>
+        </g>
+
+        <!-- branches -->
+        <polyline class="flow-line path-allowed" marker-end="url(#arrow-good)" points="230,756 200,800 245,838" />
+        <text class="outcome-allowed" x="150" y="795" font-size="12.5">&#10003; Allowed</text>
+
+        <polyline class="flow-line path-blocked" marker-end="url(#arrow-blocked)" points="370,756 400,800 355,838" />
+        <text class="outcome-blocked" x="392" y="795" font-size="12.5">&#10005; Blocked</text>
+
+        <!-- 6. interaction log -->
+        <g class="box-main">
+          <rect x="70" y="848" width="460" height="74" rx="12" />
+          <text class="title" x="300" y="879" text-anchor="middle" font-size="14">Interaction Log (DynamoDB)</text>
+          <text class="sub" x="300" y="899" text-anchor="middle" font-size="11.5">every question and answer, allowed or blocked &mdash; always</text>
+        </g>
+
+        <line class="flow-line" x1="300" y1="922" x2="300" y2="962" marker-end="url(#arrow)" />
+        <text class="flow-label" x="316" y="947">if blocked</text>
+
+        <!-- 7. review queue -->
+        <g class="box-main">
+          <rect x="110" y="962" width="380" height="60" rx="12" />
+          <text class="title" x="300" y="988" text-anchor="middle" font-size="13.5">Flagged Review Queue</text>
+          <text class="sub" x="300" y="1006" text-anchor="middle" font-size="11">blocked interactions surface here for human review</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>
+      <strong>What this shows:</strong> one Bedrock call carries the guardrail on both sides &mdash;
+      the question is checked before it reaches the model, and the model&rsquo;s answer is checked
+      again before it reaches the kid. Both outcomes write to the same log, so there is no path
+      where an interaction happens and nothing records it; a blocked one additionally drops into a
+      queue for a human to review.
+    </figcaption>
+  </figure>
+
+  <div class="status">
+    <div class="status-card live">
+      <h2><span class="chip"></span>Live today</h2>
+      <ul>
+        <li>Real Bedrock AI responses through the Guided Mission &mdash; not mock data</li>
+        <li>Real safety guardrail, verified against an actual unsafe prompt in testing</li>
+        <li>Every interaction logged; anything blocked is auto-queued for review</li>
+        <li>Kill switch ready &mdash; AI can be disabled instantly, account-wide</li>
+        <li>Infrastructure fully scripted (Terraform), reviewed via pull request, deployed via CI/CD</li>
+        <li>Deploy access scoped down &mdash; no standing admin credentials in the pipeline</li>
+      </ul>
+    </div>
+    <div class="status-card next">
+      <h2><span class="chip"></span>Next up</h2>
+      <ul>
+        <li>Real parent/kid accounts &mdash; today&rsquo;s demo uses one fixed test profile</li>
+        <li>Rate limiting per kid, per session</li>
+        <li>Same setup deployed to production (currently non-prod only)</li>
+        <li>Real page publishing &mdash; &ldquo;publish&rdquo; is a UI state today, not a live page</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="infra">
+    <span class="infra-label">Built on</span>
+    <span class="infra-chip">Terraform</span>
+    <span class="infra-chip">AWS &middot; us-east-1</span>
+    <span class="infra-chip">Amazon Bedrock</span>
+    <span class="infra-chip">GitHub Actions CI/CD</span>
+    <span class="infra-chip">Scoped IAM, no admin access</span>
+  </div>
+
+</div>

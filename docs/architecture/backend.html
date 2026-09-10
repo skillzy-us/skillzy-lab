@@ -1,0 +1,544 @@
+<title>Backend AWS Infrastructure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: oklch(98% 0.005 250);
+  --surface: oklch(99.2% 0.003 250);
+  --ink: oklch(24% 0.02 255);
+  --muted: oklch(46% 0.02 255);
+  --faint: oklch(62% 0.015 255);
+  --line: oklch(85% 0.01 250);
+  --line-strong: oklch(72% 0.015 250);
+  --accent: oklch(52% 0.12 200);
+  --accent-ink: oklch(98% 0.01 200);
+
+  --client-stroke: oklch(48% 0.03 255); --client-fill: oklch(94% 0.01 255); --client-tag: oklch(48% 0.03 255);
+  --frontend-stroke: oklch(50% 0.16 258); --frontend-fill: oklch(94% 0.03 258); --frontend-tag: oklch(50% 0.16 258);
+  --api-stroke: oklch(52% 0.11 220); --api-fill: oklch(94% 0.03 220); --api-tag: oklch(52% 0.11 220);
+  --edge-stroke: oklch(50% 0.11 176); --edge-fill: oklch(93% 0.03 176); --edge-tag: oklch(50% 0.11 176);
+  --security-stroke: oklch(48% 0.17 20); --security-fill: oklch(94% 0.035 20); --security-tag: oklch(48% 0.17 20);
+  --compute-stroke: oklch(56% 0.14 68); --compute-fill: oklch(94% 0.045 68); --compute-tag: oklch(56% 0.14 68);
+  --data-stroke: oklch(48% 0.15 275); --data-fill: oklch(93% 0.035 275); --data-tag: oklch(48% 0.15 275);
+  --ai-stroke: oklch(50% 0.18 305); --ai-fill: oklch(93% 0.04 305); --ai-tag: oklch(50% 0.18 305);
+  --control-stroke: oklch(48% 0.09 118); --control-fill: oklch(93% 0.03 118); --control-tag: oklch(48% 0.09 118);
+  --observability-stroke: oklch(50% 0.13 165); --observability-fill: oklch(93% 0.035 165); --observability-tag: oklch(50% 0.13 165);
+  --iac-stroke: oklch(52% 0.12 34); --iac-fill: oklch(94% 0.035 34); --iac-tag: oklch(52% 0.12 34);
+  --cicd-stroke: oklch(50% 0.03 255); --cicd-fill: oklch(95% 0.008 255); --cicd-tag: oklch(50% 0.03 255);
+  --config-stroke: oklch(52% 0.05 210); --config-fill: oklch(94% 0.02 210); --config-tag: oklch(52% 0.05 210);
+  --pending-stroke: oklch(60% 0.01 255); --pending-fill: oklch(95% 0.004 255); --pending-tag: oklch(58% 0.01 255);
+
+  --font-display: 'IBM Plex Sans Condensed', 'IBM Plex Sans', Arial, sans-serif;
+  --font-body: 'IBM Plex Sans', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: oklch(17% 0.014 255);
+    --surface: oklch(20% 0.016 255);
+    --ink: oklch(92% 0.008 255);
+    --muted: oklch(72% 0.012 255);
+    --faint: oklch(52% 0.012 255);
+    --line: oklch(32% 0.014 255);
+    --line-strong: oklch(42% 0.016 255);
+    --accent: oklch(72% 0.11 195);
+    --accent-ink: oklch(14% 0.01 200);
+
+    --client-stroke: oklch(78% 0.03 255); --client-fill: oklch(27% 0.018 255); --client-tag: oklch(80% 0.03 255);
+    --frontend-stroke: oklch(76% 0.13 258); --frontend-fill: oklch(26% 0.05 258); --frontend-tag: oklch(80% 0.12 258);
+    --api-stroke: oklch(76% 0.11 220); --api-fill: oklch(25% 0.045 220); --api-tag: oklch(80% 0.1 220);
+    --edge-stroke: oklch(74% 0.11 176); --edge-fill: oklch(25% 0.045 176); --edge-tag: oklch(78% 0.1 176);
+    --security-stroke: oklch(72% 0.16 20); --security-fill: oklch(27% 0.06 20); --security-tag: oklch(78% 0.15 20);
+    --compute-stroke: oklch(78% 0.13 70); --compute-fill: oklch(28% 0.055 68); --compute-tag: oklch(82% 0.12 70);
+    --data-stroke: oklch(74% 0.14 278); --data-fill: oklch(26% 0.055 275); --data-tag: oklch(80% 0.13 278);
+    --ai-stroke: oklch(76% 0.16 308); --ai-fill: oklch(27% 0.06 305); --ai-tag: oklch(80% 0.15 308);
+    --control-stroke: oklch(72% 0.1 118); --control-fill: oklch(25% 0.04 118); --control-tag: oklch(78% 0.1 118);
+    --observability-stroke: oklch(74% 0.13 165); --observability-fill: oklch(25% 0.045 165); --observability-tag: oklch(80% 0.12 165);
+    --iac-stroke: oklch(74% 0.12 34); --iac-fill: oklch(27% 0.05 34); --iac-tag: oklch(80% 0.11 34);
+    --cicd-stroke: oklch(72% 0.025 255); --cicd-fill: oklch(24% 0.012 255); --cicd-tag: oklch(76% 0.025 255);
+    --config-stroke: oklch(74% 0.05 210); --config-fill: oklch(25% 0.025 210); --config-tag: oklch(80% 0.05 210);
+    --pending-stroke: oklch(52% 0.012 255); --pending-fill: oklch(22% 0.01 255); --pending-tag: oklch(58% 0.012 255);
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: oklch(17% 0.014 255);
+  --surface: oklch(20% 0.016 255);
+  --ink: oklch(92% 0.008 255);
+  --muted: oklch(72% 0.012 255);
+  --faint: oklch(52% 0.012 255);
+  --line: oklch(32% 0.014 255);
+  --line-strong: oklch(42% 0.016 255);
+  --accent: oklch(72% 0.11 195);
+  --accent-ink: oklch(14% 0.01 200);
+
+  --client-stroke: oklch(78% 0.03 255); --client-fill: oklch(27% 0.018 255); --client-tag: oklch(80% 0.03 255);
+  --frontend-stroke: oklch(76% 0.13 258); --frontend-fill: oklch(26% 0.05 258); --frontend-tag: oklch(80% 0.12 258);
+  --api-stroke: oklch(76% 0.11 220); --api-fill: oklch(25% 0.045 220); --api-tag: oklch(80% 0.1 220);
+  --edge-stroke: oklch(74% 0.11 176); --edge-fill: oklch(25% 0.045 176); --edge-tag: oklch(78% 0.1 176);
+  --security-stroke: oklch(72% 0.16 20); --security-fill: oklch(27% 0.06 20); --security-tag: oklch(78% 0.15 20);
+  --compute-stroke: oklch(78% 0.13 70); --compute-fill: oklch(28% 0.055 68); --compute-tag: oklch(82% 0.12 70);
+  --data-stroke: oklch(74% 0.14 278); --data-fill: oklch(26% 0.055 275); --data-tag: oklch(80% 0.13 278);
+  --ai-stroke: oklch(76% 0.16 308); --ai-fill: oklch(27% 0.06 305); --ai-tag: oklch(80% 0.15 308);
+  --control-stroke: oklch(72% 0.1 118); --control-fill: oklch(25% 0.04 118); --control-tag: oklch(78% 0.1 118);
+  --observability-stroke: oklch(74% 0.13 165); --observability-fill: oklch(25% 0.045 165); --observability-tag: oklch(80% 0.12 165);
+  --iac-stroke: oklch(74% 0.12 34); --iac-fill: oklch(27% 0.05 34); --iac-tag: oklch(80% 0.11 34);
+  --cicd-stroke: oklch(72% 0.025 255); --cicd-fill: oklch(24% 0.012 255); --cicd-tag: oklch(76% 0.025 255);
+  --config-stroke: oklch(74% 0.05 210); --config-fill: oklch(25% 0.025 210); --config-tag: oklch(80% 0.05 210);
+  --pending-stroke: oklch(52% 0.012 255); --pending-fill: oklch(22% 0.01 255); --pending-tag: oklch(58% 0.012 255);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+.page { max-width: 1720px; margin: 0 auto; padding: 40px 32px 80px; }
+
+.masthead { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(28px, 3.4vw, 40px);
+  margin: 0;
+  text-wrap: balance;
+  letter-spacing: -0.01em;
+}
+.dek {
+  font-size: 15px;
+  color: var(--muted);
+  max-width: 72ch;
+  margin: 0;
+}
+.dek code, .box-line, .meta code { font-family: var(--font-mono); }
+
+.tabbar {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  margin: 28px 0 0;
+  flex-wrap: wrap;
+}
+.tab {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 14.5px;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+  background: none;
+  border: none;
+  padding: 12px 18px 13px;
+  cursor: pointer;
+  border-bottom: 2.5px solid transparent;
+  margin-bottom: -1px;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tab .tab-index { font-family: var(--font-mono); color: var(--faint); margin-right: 8px; font-weight: 400; }
+
+.panel { display: none; padding-top: 28px; }
+.panel.is-active { display: block; }
+
+figure.diagram-figure { margin: 0; }
+.diagram-scroll {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 22px;
+}
+.diagram-svg { display: block; width: 100%; height: auto; min-width: 920px; }
+figcaption {
+  margin-top: 14px;
+  font-size: 13.5px;
+  color: var(--muted);
+  max-width: 82ch;
+}
+figcaption strong { color: var(--ink); font-weight: 600; }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 18px 0 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.legend-item { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); }
+.legend-swatch { width: 11px; height: 11px; border-radius: 3px; flex: none; border: 1.5px solid; }
+.legend-swatch.dashed { border-style: dashed; background: transparent !important; }
+
+footer.meta {
+  margin-top: 40px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--faint);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
+/* --- SVG diagram elements --- */
+.diagram-svg text { font-family: var(--font-body); fill: var(--ink); }
+.tag-text { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.03em; }
+.box-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; }
+.box-spec { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+.box-line { font-family: var(--font-body); font-size: 11.5px; fill: var(--muted); }
+.group-label, .container-label { font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; fill: var(--muted); }
+.container-note { font-family: var(--font-mono); font-size: 11px; fill: var(--faint); }
+.arrow-label { font-family: var(--font-mono); font-size: 10.5px; fill: var(--muted); }
+.label-knockout { fill: var(--paper); }
+
+.box-rect { fill: var(--surface); stroke-width: 1.4; }
+.box-tag { fill: none; }
+.box-tag-square { stroke: none; }
+.box-dashed .box-rect { stroke-dasharray: 5 4; }
+
+.container { fill: none; stroke: var(--line-strong); stroke-width: 1.3; stroke-dasharray: 3 5; }
+.container-cicd { stroke: var(--cicd-stroke); }
+
+.flow, .flow-cicd, .flow-quiet, .flow-loop { stroke: var(--ink); stroke-width: 1.5; }
+.flow-quiet { stroke: var(--faint); stroke-width: 1.2; }
+.flow-cicd { stroke: var(--cicd-stroke); }
+.flow-loop { stroke: var(--accent); stroke-width: 1.8; }
+.arrow-dashed { stroke-dasharray: 5 4; }
+
+/* per-category coloring */
+.box-client .box-rect, .box-client .box-tag-square { stroke: var(--client-stroke); fill: var(--client-fill); }
+.box-client .box-tag-square { stroke: none; fill: var(--client-tag); }
+.box-client .tag-text { fill: var(--client-tag); }
+
+.box-frontend .box-rect { stroke: var(--frontend-stroke); fill: var(--frontend-fill); }
+.box-frontend .box-tag-square { fill: var(--frontend-tag); }
+.box-frontend .tag-text { fill: var(--frontend-tag); }
+
+.box-api .box-rect { stroke: var(--api-stroke); fill: var(--api-fill); }
+.box-api .box-tag-square { fill: var(--api-tag); }
+.box-api .tag-text { fill: var(--api-tag); }
+
+.box-edge .box-rect { stroke: var(--edge-stroke); fill: var(--edge-fill); }
+.box-edge .box-tag-square { fill: var(--edge-tag); }
+.box-edge .tag-text { fill: var(--edge-tag); }
+
+.box-security .box-rect { stroke: var(--security-stroke); fill: var(--security-fill); }
+.box-security .box-tag-square { fill: var(--security-tag); }
+.box-security .tag-text { fill: var(--security-tag); }
+
+.box-compute .box-rect { stroke: var(--compute-stroke); fill: var(--compute-fill); }
+.box-compute .box-tag-square { fill: var(--compute-tag); }
+.box-compute .tag-text { fill: var(--compute-tag); }
+
+.box-data .box-rect { stroke: var(--data-stroke); fill: var(--data-fill); }
+.box-data .box-tag-square { fill: var(--data-tag); }
+.box-data .tag-text { fill: var(--data-tag); }
+
+.box-ai .box-rect { stroke: var(--ai-stroke); fill: var(--ai-fill); }
+.box-ai .box-tag-square { fill: var(--ai-tag); }
+.box-ai .tag-text { fill: var(--ai-tag); }
+
+.box-control .box-rect { stroke: var(--control-stroke); fill: var(--control-fill); }
+.box-control .box-tag-square { fill: var(--control-tag); }
+.box-control .tag-text { fill: var(--control-tag); }
+
+.box-observability .box-rect { stroke: var(--observability-stroke); fill: var(--observability-fill); }
+.box-observability .box-tag-square { fill: var(--observability-tag); }
+.box-observability .tag-text { fill: var(--observability-tag); }
+
+.box-iac .box-rect { stroke: var(--iac-stroke); fill: var(--iac-fill); }
+.box-iac .box-tag-square { fill: var(--iac-tag); }
+.box-iac .tag-text { fill: var(--iac-tag); }
+
+.box-cicd .box-rect { stroke: var(--cicd-stroke); fill: var(--cicd-fill); }
+.box-cicd .box-tag-square { fill: var(--cicd-tag); }
+.box-cicd .tag-text { fill: var(--cicd-tag); }
+
+.box-config .box-rect { stroke: var(--config-stroke); fill: var(--config-fill); }
+.box-config .box-tag-square { fill: var(--config-tag); }
+.box-config .tag-text { fill: var(--config-tag); }
+
+.box-pending .box-rect { stroke: var(--pending-stroke); fill: var(--pending-fill); }
+.box-pending .box-tag-square { fill: var(--pending-tag); }
+.box-pending .tag-text { fill: var(--pending-tag); }
+
+@media (max-width: 640px) {
+  .page { padding: 24px 16px 56px; }
+  .diagram-scroll { padding: 14px; }
+}
+
+.partnav { display: flex; align-items: center; gap: 10px; margin: 22px 0 0; flex-wrap: wrap; }
+.partnav-sep { color: var(--faint); font-size: 13px; }
+.nav-item {
+  font-family: var(--font-display); font-weight: 600; font-size: 13.5px;
+  color: var(--muted); text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: 999px; border: 1px solid transparent;
+}
+.nav-index { font-family: var(--font-mono); font-weight: 400; color: var(--faint); font-size: 11px; }
+a.nav-item { border-color: var(--line); }
+a.nav-item:hover { border-color: var(--accent); color: var(--ink); }
+.nav-item.is-current { background: var(--surface); border-color: var(--line-strong); color: var(--ink); }
+.nav-item.is-disabled { opacity: 0.55; }
+</style>
+
+<div class="page">
+  <div class="masthead">
+    <span class="eyebrow">skillzy lab &middot; system architecture &middot; part 1 of 3 &middot; 2026-08-31</span>
+    <h1>Backend AWS infrastructure</h1>
+    <p class="dek">Every AWS resource behind <code>services/ai-wrapper</code>, read directly off <code>infra/terraform/modules/*</code> &mdash; not the aspirational version.</p>
+    <nav class="partnav" aria-label="Other architecture views"><span class="nav-item is-current"><span class="nav-index">01</span>Backend</span><span class="partnav-sep">&rarr;</span><a class="nav-item" href="https://claude.ai/code/artifact/5bccd630-5892-452b-946a-271f8b5559cf"><span class="nav-index">02</span>Frontend</a><span class="partnav-sep">&rarr;</span><a class="nav-item" href="https://claude.ai/code/artifact/d31288ed-860e-4862-8a26-863330b06354"><span class="nav-index">03</span>High-level</a></nav>
+  </div>
+
+  <section class="panel is-active">
+    <figure class="diagram-figure">
+      <div class="diagram-scroll">
+        <svg viewBox="0 0 1680 1450" xmlns="http://www.w3.org/2000/svg" role="img" class="diagram-svg" aria-label="Backend AWS infrastructure for the ai-wrapper service: GitHub Actions OIDC deploys via Terraform into an API Gateway fronting three Lambdas (authorizer, handler, review), which call DynamoDB, Bedrock Guardrails, SSM and Secrets Manager, with CloudWatch alarms on flagged interactions and a provisioned-but-unwired Cognito pool.">
+<rect x="40" y="40" width="1600" height="170" rx="12" class="container container-cicd"/>
+<rect x="52" y="50" width="534.4" height="20" class="label-knockout"/><text x="60" y="65" class="group-label">GitHub Actions — OIDC (no long-lived AWS keys), .github/workflows/ci.yml</text>
+<g class="box box-cicd">
+<rect x="70" y="90" width="460" height="100" rx="7" class="box-rect"/>
+<rect x="70" y="90" width="460" height="22" rx="7" class="box-tag"/>
+<rect x="70" y="101" width="460" height="11" class="box-tag-square"/>
+<text x="80" y="105" class="tag-text">TRIGGER · pull_request</text>
+<text x="80" y="132" class="box-title">terraform-plan-nonprod</text>
+<text x="80" y="154" class="box-line">assumes AWS_NONPROD_DEPLOY_ROLE_ARN</text>
+<text x="80" y="170.5" class="box-line">terraform plan (non-prod only, read-only)</text>
+</g>
+<g class="box box-cicd">
+<rect x="560" y="90" width="460" height="100" rx="7" class="box-rect"/>
+<rect x="560" y="90" width="460" height="22" rx="7" class="box-tag"/>
+<rect x="560" y="101" width="460" height="11" class="box-tag-square"/>
+<text x="570" y="105" class="tag-text">TRIGGER · push → main</text>
+<text x="570" y="132" class="box-title">deploy-staging</text>
+<text x="570" y="154" class="box-line">needs: lint-test  ·  no `environment:` (would break OIDC sub claim)</text>
+<text x="570" y="170.5" class="box-line">terraform apply -auto-approve → non-prod</text>
+</g>
+<g class="box box-cicd">
+<rect x="1050" y="90" width="560" height="100" rx="7" class="box-rect"/>
+<rect x="1050" y="90" width="560" height="22" rx="7" class="box-tag"/>
+<rect x="1050" y="101" width="560" height="11" class="box-tag-square"/>
+<text x="1060" y="105" class="tag-text">TRIGGER · workflow_dispatch</text>
+<text x="1060" y="132" class="box-title">deploy-production</text>
+<text x="1060" y="154" class="box-line">environment: production (manual gate — no reviewer rule; org plan-limited)</text>
+<text x="1060" y="170.5" class="box-line">⚠ AWS_DEPLOY_ROLE_ARN is still AdministratorAccess, scope-down pending</text>
+</g>
+<rect x="40" y="250" width="1600" height="1150" rx="12" class="container"/>
+<rect x="52" y="223" width="556.0" height="20" class="label-knockout"/><text x="60" y="238" class="container-label">AWS Account — us-east-1  ·  env = non-prod | prod  (infra/terraform/envs/*)</text>
+<rect x="1007.1999999999998" y="236" width="604.8000000000001" height="18" class="label-knockout"/>
+<text x="1620" y="249" text-anchor="end" class="container-note">No VPC — Lambdas reach DynamoDB / Bedrock / SSM / Secrets Manager over public AWS HTTPS APIs</text>
+<path d="M 790.0 190 L 790 290" class="flow-cicd" marker-end="url(#arrow)" fill="none"/>
+<rect x="698.0" y="201.0" width="184.0" height="15" class="label-knockout"/>
+<text x="790.0" y="212.0" text-anchor="middle" class="arrow-label">sts:AssumeRoleWithWebIdentity</text>
+<path d="M 1330.0 190 L 1330 290" class="flow-cicd arrow-dashed" marker-end="url(#arrow)" fill="none"/>
+<rect x="1211.0" y="201.0" width="238.0" height="15" class="label-knockout"/>
+<text x="1330.0" y="212.0" text-anchor="middle" class="arrow-label">sts:AssumeRoleWithWebIdentity (manual)</text>
+<g class="box box-edge">
+<rect x="80" y="290" width="460" height="170" rx="7" class="box-rect"/>
+<rect x="80" y="290" width="460" height="22" rx="7" class="box-tag"/>
+<rect x="80" y="301" width="460" height="11" class="box-tag-square"/>
+<text x="90" y="305" class="tag-text">EDGE · API GATEWAY (HTTP API)</text>
+<text x="90" y="332" class="box-title">skillzy-{env}-ai-wrapper</text>
+<text x="90" y="354" class="box-line">$default stage · auto_deploy · throttle 10rps/burst20</text>
+<text x="90" y="370.5" class="box-line">POST /v1/interact</text>
+<text x="90" y="387.0" class="box-line">GET /v1/review-queue</text>
+<text x="90" y="403.5" class="box-line">POST /v1/review-queue/resolve</text>
+</g>
+<g class="box box-security">
+<rect x="600" y="290" width="280" height="170" rx="7" class="box-rect"/>
+<rect x="600" y="290" width="280" height="22" rx="7" class="box-tag"/>
+<rect x="600" y="301" width="280" height="11" class="box-tag-square"/>
+<text x="610" y="305" class="tag-text">SECURITY · LAMBDA (authorizer)</text>
+<text x="610" y="332" class="box-title">ai-wrapper-authorizer</text>
+<text x="610" y="350" class="box-spec">node20.x · 128MB · 5s</text>
+<text x="610" y="372" class="box-line">identity source: Authorization header</text>
+<text x="610" y="388.5" class="box-line">REQUEST type, simple allow/deny</text>
+<text x="610" y="405.0" class="box-line">gates all 3 routes (CUSTOM authz)</text>
+</g>
+<g class="box box-security">
+<rect x="920" y="290" width="280" height="170" rx="7" class="box-rect"/>
+<rect x="920" y="290" width="280" height="22" rx="7" class="box-tag"/>
+<rect x="920" y="301" width="280" height="11" class="box-tag-square"/>
+<text x="930" y="305" class="tag-text">SECURITY · SECRETS MANAGER</text>
+<text x="930" y="332" class="box-title">…/ai-wrapper/service-token</text>
+<text x="930" y="354" class="box-line">random_password, 48 chars</text>
+<text x="930" y="370.5" class="box-line">GetSecretValue ← authorizer only</text>
+</g>
+<g class="box box-pending">
+<rect x="1240" y="290" width="360" height="170" rx="7" class="box-rect"/>
+<rect x="1240" y="290" width="360" height="22" rx="7" class="box-tag"/>
+<rect x="1240" y="301" width="360" height="11" class="box-tag-square"/>
+<text x="1250" y="305" class="tag-text">SECURITY · COGNITO (PROVISIONED, NOT WIRED)</text>
+<text x="1250" y="332" class="box-title">skillzy-{env}-users</text>
+<text x="1250" y="354" class="box-line">app client: web (public, no secret)</text>
+<text x="1250" y="370.5" class="box-line">groups: admin · teacher · parent</text>
+<text x="1250" y="387.0" class="box-line">⚠ apps/web has zero auth SDK wired to it — no login flow calls this yet</text>
+</g>
+<path d="M 540 375.0 L 600 375.0" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="475.0" y="358.0" width="190.0" height="15" class="label-knockout"/>
+<text x="570.0" y="369.0" text-anchor="middle" class="arrow-label">CUSTOM authorizer, every route</text>
+<path d="M 880 375.0 L 920 375.0" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="853.0" y="358.0" width="94.0" height="15" class="label-knockout"/>
+<text x="900.0" y="369.0" text-anchor="middle" class="arrow-label">GetSecretValue</text>
+<g class="box box-compute">
+<rect x="80" y="500" width="560" height="250" rx="7" class="box-rect"/>
+<rect x="80" y="500" width="560" height="22" rx="7" class="box-tag"/>
+<rect x="80" y="511" width="560" height="11" class="box-tag-square"/>
+<text x="90" y="515" class="tag-text">COMPUTE · LAMBDA</text>
+<text x="90" y="542" class="box-title">ai-wrapper  (POST /v1/interact)</text>
+<text x="90" y="560" class="box-spec">node20.x · 256MB · 10s timeout</text>
+<text x="90" y="582" class="box-line">1. kill-switch check — ssm:GetParameter</text>
+<text x="90" y="598.5" class="box-line">2. load child profile — dynamodb:GetItem</text>
+<text x="90" y="615.0" class="box-line">3. rate limit — dynamodb:UpdateItem (20 req / 10 min window, self-TTL)</text>
+<text x="90" y="631.5" class="box-line">4. Converse + guardrailConfig — bedrock:InvokeModel</text>
+<text x="90" y="648.0" class="box-line">5. classify from guardrail trace (never trusts model&#x27;s own refusal)</text>
+<text x="90" y="664.5" class="box-line">6. log interaction — dynamodb:PutItem (100% flagged + 5% sample)</text>
+</g>
+<g class="box box-compute">
+<rect x="680" y="500" width="380" height="250" rx="7" class="box-rect"/>
+<rect x="680" y="500" width="380" height="22" rx="7" class="box-tag"/>
+<rect x="680" y="511" width="380" height="11" class="box-tag-square"/>
+<text x="690" y="515" class="tag-text">COMPUTE · LAMBDA</text>
+<text x="690" y="542" class="box-title">ai-wrapper-review</text>
+<text x="690" y="560" class="box-spec">node20.x · 256MB · 10s timeout</text>
+<text x="690" y="582" class="box-line">GET → Query flagged-index (review_status=pending)</text>
+<text x="690" y="598.5" class="box-line">POST /resolve → UpdateItem review_status</text>
+<text x="690" y="615.0" class="box-line">  (ok | escalated), reviewer_note, reviewed_at</text>
+<text x="690" y="631.5" class="box-line">ConditionExpression guards session_id exists</text>
+</g>
+<path d="M 310.0 460 L 310.0 480.0 L 360.0 480.0 L 360.0 500" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="303.0" y="463.0" width="64.0" height="15" class="label-knockout"/>
+<text x="335.0" y="474.0" text-anchor="middle" class="arrow-label">AWS_PROXY</text>
+<path d="M 310.0 460 L 310.0 480.0 L 870.0 480.0 L 870.0 500" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="585.0" y="463.0" width="130.0" height="15" class="label-knockout"/>
+<text x="650.0" y="474.0" text-anchor="middle" class="arrow-label">AWS_PROXY (2 routes)</text>
+<g class="box box-security">
+<rect x="80" y="790" width="560" height="150" rx="7" class="box-rect"/>
+<rect x="80" y="790" width="560" height="22" rx="7" class="box-tag"/>
+<rect x="80" y="801" width="560" height="11" class="box-tag-square"/>
+<text x="90" y="805" class="tag-text">SECURITY · IAM ROLE (shared)</text>
+<text x="90" y="832" class="box-title">ai-wrapper-handler execution role</text>
+<text x="90" y="854" class="box-line">Logs · AppData (Get/Put/Update/Query) · InteractionLogs (Put/Update/Query)</text>
+<text x="90" y="870.5" class="box-line">KillSwitch (ssm:GetParameter) · Bedrock InvokeModel + ApplyGuardrail (scoped ARN)</text>
+<text x="90" y="887.0" class="box-line">Marketplace ViewSubscriptions/Subscribe (required for Anthropic models on Bedrock)</text>
+</g>
+<g class="box box-security">
+<rect x="1100" y="790" width="280" height="150" rx="7" class="box-rect"/>
+<rect x="1100" y="790" width="280" height="22" rx="7" class="box-tag"/>
+<rect x="1100" y="801" width="280" height="11" class="box-tag-square"/>
+<text x="1110" y="805" class="tag-text">SECURITY · IAM ROLE</text>
+<text x="1110" y="832" class="box-title">ai-wrapper-authorizer execution role</text>
+<text x="1110" y="854" class="box-line">Logs (own log group)</text>
+<text x="1110" y="870.5" class="box-line">secretsmanager:GetSecretValue (service-token only)</text>
+</g>
+<path d="M 360.0 750 L 240.0 790" class="flow-quiet" marker-end="url(#arrow)" fill="none"/>
+<path d="M 870.0 750 L 510.0 790" class="flow-quiet" marker-end="url(#arrow)" fill="none"/>
+<rect x="637.0" y="753.0" width="106.0" height="15" class="label-knockout"/>
+<text x="690.0" y="764.0" text-anchor="middle" class="arrow-label">reuses same role</text>
+<path d="M 740.0 460 L 740 480 L 1240 480 L 1240.0 790" class="flow-quiet" marker-end="url(#arrow)" fill="none"/>
+<g class="box box-data">
+<rect x="80" y="1000" width="460" height="200" rx="7" class="box-rect"/>
+<rect x="80" y="1000" width="460" height="22" rx="7" class="box-tag"/>
+<rect x="80" y="1011" width="460" height="11" class="box-tag-square"/>
+<text x="90" y="1015" class="tag-text">DATA · DYNAMODB (pay-per-request)</text>
+<text x="90" y="1042" class="box-title">skillzy-{env}-app-data</text>
+<text x="90" y="1064" class="box-line">single-table: PK / SK</text>
+<text x="90" y="1080.5" class="box-line">GSI1: cognito_sub (sparse — users only)</text>
+<text x="90" y="1097.0" class="box-line">items: CHILD#id/METADATA, CHILD#id/RATE_LIMIT#window,</text>
+<text x="90" y="1113.5" class="box-line">  USER#id/METADATA</text>
+<text x="90" y="1130.0" class="box-line">PITR + SSE enabled</text>
+</g>
+<g class="box box-data">
+<rect x="560" y="1000" width="460" height="200" rx="7" class="box-rect"/>
+<rect x="560" y="1000" width="460" height="22" rx="7" class="box-tag"/>
+<rect x="560" y="1011" width="460" height="11" class="box-tag-square"/>
+<text x="570" y="1015" class="tag-text">DATA · DYNAMODB (pay-per-request)</text>
+<text x="570" y="1042" class="box-title">skillzy-{env}-ai-interaction-logs</text>
+<text x="570" y="1064" class="box-line">key: session_id / interaction_sk</text>
+<text x="570" y="1080.5" class="box-line">GSI: flagged-index (sparse) · child_profile_id-index</text>
+<text x="570" y="1097.0" class="box-line">TTL = retention window (30d placeholder, unresolved)</text>
+<text x="570" y="1113.5" class="box-line">PITR + SSE enabled</text>
+</g>
+<g class="box box-ai">
+<rect x="1040" y="1000" width="560" height="200" rx="7" class="box-rect"/>
+<rect x="1040" y="1000" width="560" height="22" rx="7" class="box-tag"/>
+<rect x="1040" y="1011" width="560" height="11" class="box-tag-square"/>
+<text x="1050" y="1015" class="tag-text">AI · AMAZON BEDROCK</text>
+<text x="1050" y="1042" class="box-title">Guardrail  +  Converse API</text>
+<text x="1050" y="1064" class="box-line">content filters HIGH: sexual · violence · hate · insults · misconduct</text>
+<text x="1050" y="1080.5" class="box-line">prompt-attack filter (input) · denied topic: self_harm</text>
+<text x="1050" y="1097.0" class="box-line">PII: anonymize email/phone/name/address · block SSN</text>
+<text x="1050" y="1113.5" class="box-line">Converse via cross-region inference profile (Anthropic model)</text>
+</g>
+<path d="M 80 660 L 50 660 L 50 1000 L 150 1000" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="165.0" y="974" width="130.0" height="15" class="label-knockout"/>
+<text x="230" y="985" text-anchor="middle" class="arrow-label">GetItem / UpdateItem</text>
+<path d="M 600 750 L 600 770 L 790 770 L 790 1000" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="719.0" y="752" width="142.0" height="15" class="label-knockout"/>
+<text x="790" y="763" text-anchor="middle" class="arrow-label">PutItem (log + sample)</text>
+<path d="M 630 750 L 630 770 L 1040 770 L 1040 1100.0" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="837.0" y="775" width="166.0" height="15" class="label-knockout"/>
+<text x="920" y="786" text-anchor="middle" class="arrow-label">Converse (guardrailConfig)</text>
+<path d="M 870.0 750 L 870.0 875.0 L 850.0 875.0 L 850.0 1000" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="801.0" y="858.0" width="118.0" height="15" class="label-knockout"/>
+<text x="860.0" y="869.0" text-anchor="middle" class="arrow-label">Query / UpdateItem</text>
+<g class="box box-control">
+<rect x="80" y="1250" width="340" height="150" rx="7" class="box-rect"/>
+<rect x="80" y="1250" width="340" height="22" rx="7" class="box-tag"/>
+<rect x="80" y="1261" width="340" height="11" class="box-tag-square"/>
+<text x="90" y="1265" class="tag-text">CONTROL · SSM PARAMETER STORE</text>
+<text x="90" y="1292" class="box-title">…/ai-wrapper/kill-switch</text>
+<text x="90" y="1314" class="box-line">{ enabled, per_track_overrides }</text>
+<text x="90" y="1330.5" class="box-line">toggled by hand — lifecycle.ignore_changes</text>
+</g>
+<g class="box box-observability">
+<rect x="460" y="1250" width="620" height="150" rx="7" class="box-rect"/>
+<rect x="460" y="1250" width="620" height="22" rx="7" class="box-tag"/>
+<rect x="460" y="1261" width="620" height="11" class="box-tag-square"/>
+<text x="470" y="1265" class="tag-text">OBSERVABILITY · CLOUDWATCH</text>
+<text x="470" y="1292" class="box-title">log groups + metric filter + alarm</text>
+<text x="470" y="1314" class="box-line">4 log groups (handler, authorizer, review, apigw-access) · 90d retention</text>
+<text x="470" y="1330.5" class="box-line">metric filter flagged_interactions ← {$.flagged=true} on handler stdout</text>
+<text x="470" y="1347.0" class="box-line">alarm: flagged_rate_spike</text>
+</g>
+<g class="box box-iac">
+<rect x="1120" y="1250" width="480" height="150" rx="7" class="box-rect"/>
+<rect x="1120" y="1250" width="480" height="22" rx="7" class="box-tag"/>
+<rect x="1120" y="1261" width="480" height="11" class="box-tag-square"/>
+<text x="1130" y="1265" class="tag-text">IaC · TERRAFORM (state in S3)</text>
+<text x="1130" y="1292" class="box-title">modules/{ai-wrapper,auth,data-store,observability,github-oidc}</text>
+<text x="1130" y="1314" class="box-line">envs/non-prod → auto-applied on every push to main</text>
+<text x="1130" y="1330.5" class="box-line">envs/prod → workflow_dispatch only, manual gate</text>
+</g>
+<path d="M 80 620 L 60 620 L 60 1225 L 250 1225 L 250.0 1250" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="89.0" y="1199" width="82.0" height="15" class="label-knockout"/>
+<text x="130" y="1210" text-anchor="middle" class="arrow-label">GetParameter</text>
+<path d="M 80 640 L 50 640 L 50 1225 L 770 1225 L 770.0 1250" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="328.0" y="1199" width="244.0" height="15" class="label-knockout"/>
+<text x="450" y="1210" text-anchor="middle" class="arrow-label">console.log({flagged}) → filter → alarm</text>
+</svg>
+      </div>
+      <figcaption><strong>What this shows:</strong> every AWS resource behind <code>services/ai-wrapper</code>, from GitHub Actions' OIDC-based deploy down to the IAM permissions each Lambda actually holds. No VPC exists in this stack &mdash; every call to DynamoDB, Bedrock, SSM, and Secrets Manager crosses the public AWS API surface, not a private network.</figcaption>
+    </figure>
+    <div class="legend"><span class="legend-item"><span class="legend-swatch" style="border-color:var(--client-stroke);background:var(--client-fill)"></span>Client / browser</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--frontend-stroke);background:var(--frontend-fill)"></span>Frontend (Next.js)</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--api-stroke);background:var(--api-fill)"></span>Server-only API route</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--edge-stroke);background:var(--edge-fill)"></span>Edge (API Gateway)</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--compute-stroke);background:var(--compute-fill)"></span>Compute (Lambda)</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--security-stroke);background:var(--security-fill)"></span>Security / IAM</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--data-stroke);background:var(--data-fill)"></span>Data (DynamoDB)</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--ai-stroke);background:var(--ai-fill)"></span>AI (Bedrock)</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--control-stroke);background:var(--control-fill)"></span>Operational control</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--observability-stroke);background:var(--observability-fill)"></span>Observability</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--iac-stroke);background:var(--iac-fill)"></span>IaC / CI-CD</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--config-stroke);background:var(--config-fill)"></span>Config / env</span><span class="legend-item"><span class="legend-swatch dashed" style="border-color:var(--pending-stroke);background:var(--pending-fill)"></span>Provisioned, not wired</span></div>
+  </section>
+
+  <footer class="meta">
+    <span>Sources: <code>infra/terraform/modules/*</code>, <code>services/ai-wrapper/src/*.mjs</code>, <code>apps/web/src/**</code></span>
+    <span>&middot;</span>
+    <span>Generated 2026-08-31</span>
+  </footer>
+</div>

@@ -1,0 +1,466 @@
+<title>Frontend Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: oklch(98% 0.005 250);
+  --surface: oklch(99.2% 0.003 250);
+  --ink: oklch(24% 0.02 255);
+  --muted: oklch(46% 0.02 255);
+  --faint: oklch(62% 0.015 255);
+  --line: oklch(85% 0.01 250);
+  --line-strong: oklch(72% 0.015 250);
+  --accent: oklch(52% 0.12 200);
+  --accent-ink: oklch(98% 0.01 200);
+
+  --client-stroke: oklch(48% 0.03 255); --client-fill: oklch(94% 0.01 255); --client-tag: oklch(48% 0.03 255);
+  --frontend-stroke: oklch(50% 0.16 258); --frontend-fill: oklch(94% 0.03 258); --frontend-tag: oklch(50% 0.16 258);
+  --api-stroke: oklch(52% 0.11 220); --api-fill: oklch(94% 0.03 220); --api-tag: oklch(52% 0.11 220);
+  --edge-stroke: oklch(50% 0.11 176); --edge-fill: oklch(93% 0.03 176); --edge-tag: oklch(50% 0.11 176);
+  --security-stroke: oklch(48% 0.17 20); --security-fill: oklch(94% 0.035 20); --security-tag: oklch(48% 0.17 20);
+  --compute-stroke: oklch(56% 0.14 68); --compute-fill: oklch(94% 0.045 68); --compute-tag: oklch(56% 0.14 68);
+  --data-stroke: oklch(48% 0.15 275); --data-fill: oklch(93% 0.035 275); --data-tag: oklch(48% 0.15 275);
+  --ai-stroke: oklch(50% 0.18 305); --ai-fill: oklch(93% 0.04 305); --ai-tag: oklch(50% 0.18 305);
+  --control-stroke: oklch(48% 0.09 118); --control-fill: oklch(93% 0.03 118); --control-tag: oklch(48% 0.09 118);
+  --observability-stroke: oklch(50% 0.13 165); --observability-fill: oklch(93% 0.035 165); --observability-tag: oklch(50% 0.13 165);
+  --iac-stroke: oklch(52% 0.12 34); --iac-fill: oklch(94% 0.035 34); --iac-tag: oklch(52% 0.12 34);
+  --cicd-stroke: oklch(50% 0.03 255); --cicd-fill: oklch(95% 0.008 255); --cicd-tag: oklch(50% 0.03 255);
+  --config-stroke: oklch(52% 0.05 210); --config-fill: oklch(94% 0.02 210); --config-tag: oklch(52% 0.05 210);
+  --pending-stroke: oklch(60% 0.01 255); --pending-fill: oklch(95% 0.004 255); --pending-tag: oklch(58% 0.01 255);
+
+  --font-display: 'IBM Plex Sans Condensed', 'IBM Plex Sans', Arial, sans-serif;
+  --font-body: 'IBM Plex Sans', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: oklch(17% 0.014 255);
+    --surface: oklch(20% 0.016 255);
+    --ink: oklch(92% 0.008 255);
+    --muted: oklch(72% 0.012 255);
+    --faint: oklch(52% 0.012 255);
+    --line: oklch(32% 0.014 255);
+    --line-strong: oklch(42% 0.016 255);
+    --accent: oklch(72% 0.11 195);
+    --accent-ink: oklch(14% 0.01 200);
+
+    --client-stroke: oklch(78% 0.03 255); --client-fill: oklch(27% 0.018 255); --client-tag: oklch(80% 0.03 255);
+    --frontend-stroke: oklch(76% 0.13 258); --frontend-fill: oklch(26% 0.05 258); --frontend-tag: oklch(80% 0.12 258);
+    --api-stroke: oklch(76% 0.11 220); --api-fill: oklch(25% 0.045 220); --api-tag: oklch(80% 0.1 220);
+    --edge-stroke: oklch(74% 0.11 176); --edge-fill: oklch(25% 0.045 176); --edge-tag: oklch(78% 0.1 176);
+    --security-stroke: oklch(72% 0.16 20); --security-fill: oklch(27% 0.06 20); --security-tag: oklch(78% 0.15 20);
+    --compute-stroke: oklch(78% 0.13 70); --compute-fill: oklch(28% 0.055 68); --compute-tag: oklch(82% 0.12 70);
+    --data-stroke: oklch(74% 0.14 278); --data-fill: oklch(26% 0.055 275); --data-tag: oklch(80% 0.13 278);
+    --ai-stroke: oklch(76% 0.16 308); --ai-fill: oklch(27% 0.06 305); --ai-tag: oklch(80% 0.15 308);
+    --control-stroke: oklch(72% 0.1 118); --control-fill: oklch(25% 0.04 118); --control-tag: oklch(78% 0.1 118);
+    --observability-stroke: oklch(74% 0.13 165); --observability-fill: oklch(25% 0.045 165); --observability-tag: oklch(80% 0.12 165);
+    --iac-stroke: oklch(74% 0.12 34); --iac-fill: oklch(27% 0.05 34); --iac-tag: oklch(80% 0.11 34);
+    --cicd-stroke: oklch(72% 0.025 255); --cicd-fill: oklch(24% 0.012 255); --cicd-tag: oklch(76% 0.025 255);
+    --config-stroke: oklch(74% 0.05 210); --config-fill: oklch(25% 0.025 210); --config-tag: oklch(80% 0.05 210);
+    --pending-stroke: oklch(52% 0.012 255); --pending-fill: oklch(22% 0.01 255); --pending-tag: oklch(58% 0.012 255);
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: oklch(17% 0.014 255);
+  --surface: oklch(20% 0.016 255);
+  --ink: oklch(92% 0.008 255);
+  --muted: oklch(72% 0.012 255);
+  --faint: oklch(52% 0.012 255);
+  --line: oklch(32% 0.014 255);
+  --line-strong: oklch(42% 0.016 255);
+  --accent: oklch(72% 0.11 195);
+  --accent-ink: oklch(14% 0.01 200);
+
+  --client-stroke: oklch(78% 0.03 255); --client-fill: oklch(27% 0.018 255); --client-tag: oklch(80% 0.03 255);
+  --frontend-stroke: oklch(76% 0.13 258); --frontend-fill: oklch(26% 0.05 258); --frontend-tag: oklch(80% 0.12 258);
+  --api-stroke: oklch(76% 0.11 220); --api-fill: oklch(25% 0.045 220); --api-tag: oklch(80% 0.1 220);
+  --edge-stroke: oklch(74% 0.11 176); --edge-fill: oklch(25% 0.045 176); --edge-tag: oklch(78% 0.1 176);
+  --security-stroke: oklch(72% 0.16 20); --security-fill: oklch(27% 0.06 20); --security-tag: oklch(78% 0.15 20);
+  --compute-stroke: oklch(78% 0.13 70); --compute-fill: oklch(28% 0.055 68); --compute-tag: oklch(82% 0.12 70);
+  --data-stroke: oklch(74% 0.14 278); --data-fill: oklch(26% 0.055 275); --data-tag: oklch(80% 0.13 278);
+  --ai-stroke: oklch(76% 0.16 308); --ai-fill: oklch(27% 0.06 305); --ai-tag: oklch(80% 0.15 308);
+  --control-stroke: oklch(72% 0.1 118); --control-fill: oklch(25% 0.04 118); --control-tag: oklch(78% 0.1 118);
+  --observability-stroke: oklch(74% 0.13 165); --observability-fill: oklch(25% 0.045 165); --observability-tag: oklch(80% 0.12 165);
+  --iac-stroke: oklch(74% 0.12 34); --iac-fill: oklch(27% 0.05 34); --iac-tag: oklch(80% 0.11 34);
+  --cicd-stroke: oklch(72% 0.025 255); --cicd-fill: oklch(24% 0.012 255); --cicd-tag: oklch(76% 0.025 255);
+  --config-stroke: oklch(74% 0.05 210); --config-fill: oklch(25% 0.025 210); --config-tag: oklch(80% 0.05 210);
+  --pending-stroke: oklch(52% 0.012 255); --pending-fill: oklch(22% 0.01 255); --pending-tag: oklch(58% 0.012 255);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+.page { max-width: 1720px; margin: 0 auto; padding: 40px 32px 80px; }
+
+.masthead { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(28px, 3.4vw, 40px);
+  margin: 0;
+  text-wrap: balance;
+  letter-spacing: -0.01em;
+}
+.dek {
+  font-size: 15px;
+  color: var(--muted);
+  max-width: 72ch;
+  margin: 0;
+}
+.dek code, .box-line, .meta code { font-family: var(--font-mono); }
+
+.tabbar {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  margin: 28px 0 0;
+  flex-wrap: wrap;
+}
+.tab {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 14.5px;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+  background: none;
+  border: none;
+  padding: 12px 18px 13px;
+  cursor: pointer;
+  border-bottom: 2.5px solid transparent;
+  margin-bottom: -1px;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tab .tab-index { font-family: var(--font-mono); color: var(--faint); margin-right: 8px; font-weight: 400; }
+
+.panel { display: none; padding-top: 28px; }
+.panel.is-active { display: block; }
+
+figure.diagram-figure { margin: 0; }
+.diagram-scroll {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 22px;
+}
+.diagram-svg { display: block; width: 100%; height: auto; min-width: 920px; }
+figcaption {
+  margin-top: 14px;
+  font-size: 13.5px;
+  color: var(--muted);
+  max-width: 82ch;
+}
+figcaption strong { color: var(--ink); font-weight: 600; }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 18px 0 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.legend-item { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); }
+.legend-swatch { width: 11px; height: 11px; border-radius: 3px; flex: none; border: 1.5px solid; }
+.legend-swatch.dashed { border-style: dashed; background: transparent !important; }
+
+footer.meta {
+  margin-top: 40px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--faint);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
+/* --- SVG diagram elements --- */
+.diagram-svg text { font-family: var(--font-body); fill: var(--ink); }
+.tag-text { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.03em; }
+.box-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; }
+.box-spec { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+.box-line { font-family: var(--font-body); font-size: 11.5px; fill: var(--muted); }
+.group-label, .container-label { font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; fill: var(--muted); }
+.container-note { font-family: var(--font-mono); font-size: 11px; fill: var(--faint); }
+.arrow-label { font-family: var(--font-mono); font-size: 10.5px; fill: var(--muted); }
+.label-knockout { fill: var(--paper); }
+
+.box-rect { fill: var(--surface); stroke-width: 1.4; }
+.box-tag { fill: none; }
+.box-tag-square { stroke: none; }
+.box-dashed .box-rect { stroke-dasharray: 5 4; }
+
+.container { fill: none; stroke: var(--line-strong); stroke-width: 1.3; stroke-dasharray: 3 5; }
+.container-cicd { stroke: var(--cicd-stroke); }
+
+.flow, .flow-cicd, .flow-quiet, .flow-loop { stroke: var(--ink); stroke-width: 1.5; }
+.flow-quiet { stroke: var(--faint); stroke-width: 1.2; }
+.flow-cicd { stroke: var(--cicd-stroke); }
+.flow-loop { stroke: var(--accent); stroke-width: 1.8; }
+.arrow-dashed { stroke-dasharray: 5 4; }
+
+/* per-category coloring */
+.box-client .box-rect, .box-client .box-tag-square { stroke: var(--client-stroke); fill: var(--client-fill); }
+.box-client .box-tag-square { stroke: none; fill: var(--client-tag); }
+.box-client .tag-text { fill: var(--client-tag); }
+
+.box-frontend .box-rect { stroke: var(--frontend-stroke); fill: var(--frontend-fill); }
+.box-frontend .box-tag-square { fill: var(--frontend-tag); }
+.box-frontend .tag-text { fill: var(--frontend-tag); }
+
+.box-api .box-rect { stroke: var(--api-stroke); fill: var(--api-fill); }
+.box-api .box-tag-square { fill: var(--api-tag); }
+.box-api .tag-text { fill: var(--api-tag); }
+
+.box-edge .box-rect { stroke: var(--edge-stroke); fill: var(--edge-fill); }
+.box-edge .box-tag-square { fill: var(--edge-tag); }
+.box-edge .tag-text { fill: var(--edge-tag); }
+
+.box-security .box-rect { stroke: var(--security-stroke); fill: var(--security-fill); }
+.box-security .box-tag-square { fill: var(--security-tag); }
+.box-security .tag-text { fill: var(--security-tag); }
+
+.box-compute .box-rect { stroke: var(--compute-stroke); fill: var(--compute-fill); }
+.box-compute .box-tag-square { fill: var(--compute-tag); }
+.box-compute .tag-text { fill: var(--compute-tag); }
+
+.box-data .box-rect { stroke: var(--data-stroke); fill: var(--data-fill); }
+.box-data .box-tag-square { fill: var(--data-tag); }
+.box-data .tag-text { fill: var(--data-tag); }
+
+.box-ai .box-rect { stroke: var(--ai-stroke); fill: var(--ai-fill); }
+.box-ai .box-tag-square { fill: var(--ai-tag); }
+.box-ai .tag-text { fill: var(--ai-tag); }
+
+.box-control .box-rect { stroke: var(--control-stroke); fill: var(--control-fill); }
+.box-control .box-tag-square { fill: var(--control-tag); }
+.box-control .tag-text { fill: var(--control-tag); }
+
+.box-observability .box-rect { stroke: var(--observability-stroke); fill: var(--observability-fill); }
+.box-observability .box-tag-square { fill: var(--observability-tag); }
+.box-observability .tag-text { fill: var(--observability-tag); }
+
+.box-iac .box-rect { stroke: var(--iac-stroke); fill: var(--iac-fill); }
+.box-iac .box-tag-square { fill: var(--iac-tag); }
+.box-iac .tag-text { fill: var(--iac-tag); }
+
+.box-cicd .box-rect { stroke: var(--cicd-stroke); fill: var(--cicd-fill); }
+.box-cicd .box-tag-square { fill: var(--cicd-tag); }
+.box-cicd .tag-text { fill: var(--cicd-tag); }
+
+.box-config .box-rect { stroke: var(--config-stroke); fill: var(--config-fill); }
+.box-config .box-tag-square { fill: var(--config-tag); }
+.box-config .tag-text { fill: var(--config-tag); }
+
+.box-pending .box-rect { stroke: var(--pending-stroke); fill: var(--pending-fill); }
+.box-pending .box-tag-square { fill: var(--pending-tag); }
+.box-pending .tag-text { fill: var(--pending-tag); }
+
+@media (max-width: 640px) {
+  .page { padding: 24px 16px 56px; }
+  .diagram-scroll { padding: 14px; }
+}
+
+.partnav { display: flex; align-items: center; gap: 10px; margin: 22px 0 0; flex-wrap: wrap; }
+.partnav-sep { color: var(--faint); font-size: 13px; }
+.nav-item {
+  font-family: var(--font-display); font-weight: 600; font-size: 13.5px;
+  color: var(--muted); text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: 999px; border: 1px solid transparent;
+}
+.nav-index { font-family: var(--font-mono); font-weight: 400; color: var(--faint); font-size: 11px; }
+a.nav-item { border-color: var(--line); }
+a.nav-item:hover { border-color: var(--accent); color: var(--ink); }
+.nav-item.is-current { background: var(--surface); border-color: var(--line-strong); color: var(--ink); }
+.nav-item.is-disabled { opacity: 0.55; }
+</style>
+
+<div class="page">
+  <div class="masthead">
+    <span class="eyebrow">skillzy lab &middot; system architecture &middot; part 2 of 3 &middot; 2026-08-31</span>
+    <h1>Frontend architecture</h1>
+    <p class="dek">How <code>apps/web</code> is actually put together, and exactly where it hands off to the backend &mdash; including the gaps.</p>
+    <nav class="partnav" aria-label="Other architecture views"><a class="nav-item" href="https://claude.ai/code/artifact/c94dfef0-f787-4e47-961c-f95843ff5577"><span class="nav-index">01</span>Backend</a><span class="partnav-sep">&rarr;</span><span class="nav-item is-current"><span class="nav-index">02</span>Frontend</span><span class="partnav-sep">&rarr;</span><a class="nav-item" href="https://claude.ai/code/artifact/d31288ed-860e-4862-8a26-863330b06354"><span class="nav-index">03</span>High-level</a></nav>
+  </div>
+
+  <section class="panel is-active">
+    <figure class="diagram-figure">
+      <div class="diagram-scroll">
+        <svg viewBox="0 0 1680 1070" xmlns="http://www.w3.org/2000/svg" role="img" class="diagram-svg" aria-label="Frontend architecture: apps/web is a Next.js App Router app with no decided hosting platform yet, whose pages call same-origin server-only API routes holding the ai-wrapper service token, proxying out to the backend API Gateway; a provisioned Cognito pool is not yet wired into any of it.">
+<g class="box box-client">
+<rect x="80" y="40" width="340" height="110" rx="7" class="box-rect"/>
+<rect x="80" y="40" width="340" height="22" rx="7" class="box-tag"/>
+<rect x="80" y="51" width="340" height="11" class="box-tag-square"/>
+<text x="90" y="55" class="tag-text">CLIENT · BROWSER</text>
+<text x="90" y="82" class="box-title">Kid&#x27;s Browser</text>
+<text x="90" y="104" class="box-line">/prototypes/track-1-guided-mission</text>
+</g>
+<g class="box box-client">
+<rect x="460" y="40" width="380" height="110" rx="7" class="box-rect"/>
+<rect x="460" y="40" width="380" height="22" rx="7" class="box-tag"/>
+<rect x="460" y="51" width="380" height="11" class="box-tag-square"/>
+<text x="470" y="55" class="tag-text">CLIENT · BROWSER</text>
+<text x="470" y="82" class="box-title">Parent / Reviewer Browser</text>
+<text x="470" y="104" class="box-line">/  (dashboard)   ·   /internal/review</text>
+</g>
+<rect x="40" y="190" width="1600" height="860" rx="12" class="container"/>
+<rect x="52" y="163" width="340.0" height="20" class="label-knockout"/><text x="60" y="178" class="container-label">apps/web — Next.js 16 (App Router) · React 19</text>
+<rect x="1007.1999999999998" y="176" width="604.8000000000001" height="18" class="label-knockout"/>
+<text x="1620" y="189" text-anchor="end" class="container-note">⚠ hosting: TBD — no Vercel/Amplify config, no CI build step yet (next dev / next start only)</text>
+<path d="M 250.0 150 L 250.0 190.0 L 250.0 190.0 L 250.0 230" class="flow" marker-end="url(#arrow)" fill="none"/>
+<path d="M 650.0 150 L 650.0 190.0 L 650.0 190.0 L 650.0 230" class="flow" marker-end="url(#arrow)" fill="none"/>
+<g class="box box-frontend">
+<rect x="80" y="230" width="440" height="200" rx="7" class="box-rect"/>
+<rect x="80" y="230" width="440" height="22" rx="7" class="box-tag"/>
+<rect x="80" y="241" width="440" height="11" class="box-tag-square"/>
+<text x="90" y="245" class="tag-text">PAGE · SERVER COMPONENT</text>
+<text x="90" y="272" class="box-title">/  →  page.tsx  →  &lt;Dashboard/&gt;</text>
+<text x="90" y="294" class="box-line">Sidebar · MainContent · RightRail</text>
+<text x="90" y="310.5" class="box-line">data: lib/dashboard-data.ts (STUDENT, CONTINUE_LAB,</text>
+<text x="90" y="327.0" class="box-line">  STAT_CARDS, LEADERBOARD)</text>
+<text x="90" y="343.5" class="box-line">⚠ all mock data — not backend-driven yet</text>
+</g>
+<g class="box box-frontend">
+<rect x="560" y="230" width="460" height="200" rx="7" class="box-rect"/>
+<rect x="560" y="230" width="460" height="22" rx="7" class="box-tag"/>
+<rect x="560" y="241" width="460" height="11" class="box-tag-square"/>
+<text x="570" y="245" class="tag-text">PAGE · CLIENT COMPONENT</text>
+<text x="570" y="272" class="box-title">/prototypes/track-1-guided-mission</text>
+<text x="570" y="294" class="box-line">GuidedMission.tsx, schema-driven by lib/missions.ts</text>
+<text x="570" y="310.5" class="box-line">MISSIONS = [animal-facts, space-facts]</text>
+<text x="570" y="327.0" class="box-line">PromptSegment blanks+hints, ReflectionQuestions, XP</text>
+<text x="570" y="343.5" class="box-line">fetch(&#x27;/api/interact&#x27;)  ·  fetch(&#x27;/api/mission-events&#x27;)</text>
+</g>
+<g class="box box-frontend">
+<rect x="1060" y="230" width="540" height="200" rx="7" class="box-rect"/>
+<rect x="1060" y="230" width="540" height="22" rx="7" class="box-tag"/>
+<rect x="1060" y="241" width="540" height="11" class="box-tag-square"/>
+<text x="1070" y="245" class="tag-text">PAGE · SERVER COMPONENT (+client child)</text>
+<text x="1070" y="272" class="box-title">/internal/review  →  page.tsx</text>
+<text x="1070" y="294" class="box-line">cookie check: lib/reviewAuth.ts (REVIEW_SESSION_COOKIE)</text>
+<text x="1070" y="310.5" class="box-line">authorized → fetchReviewQueue() server-side</text>
+<text x="1070" y="327.0" class="box-line">  (initial data as props — no mount-effect fetch)</text>
+<text x="1070" y="343.5" class="box-line">renders &lt;ReviewLogin/&gt;  or  &lt;ReviewQueue initialItems.../&gt;</text>
+</g>
+<g class="box box-api">
+<rect x="80" y="480" width="340" height="210" rx="7" class="box-rect"/>
+<rect x="80" y="480" width="340" height="22" rx="7" class="box-tag"/>
+<rect x="80" y="491" width="340" height="11" class="box-tag-square"/>
+<text x="90" y="495" class="tag-text">API ROUTE · SERVER-ONLY</text>
+<text x="90" y="522" class="box-title">/api/interact/route.ts</text>
+<text x="90" y="544" class="box-line">proxies → AI_WRAPPER_API_URL/v1/interact</text>
+<text x="90" y="560.5" class="box-line">Bearer AI_WRAPPER_SERVICE_TOKEN (never reaches browser)</text>
+<text x="90" y="577.0" class="box-line">demo fixture child_profile_id/owner_user_id —</text>
+<text x="90" y="593.5" class="box-line">  no real login/child-profile flow yet</text>
+</g>
+<g class="box box-pending">
+<rect x="440" y="480" width="300" height="210" rx="7" class="box-rect"/>
+<rect x="440" y="480" width="300" height="22" rx="7" class="box-tag"/>
+<rect x="440" y="491" width="300" height="11" class="box-tag-square"/>
+<text x="450" y="495" class="tag-text">API ROUTE · PLACEHOLDER</text>
+<text x="450" y="522" class="box-title">/api/mission-events/route.ts</text>
+<text x="450" y="544" class="box-line">console.log(body) only — NOT persisted</text>
+<text x="450" y="560.5" class="box-line">should eventually write to ai-interaction-logs</text>
+<text x="450" y="577.0" class="box-line">  (backend task: needs its own Terraform + Lambda change)</text>
+</g>
+<g class="box box-api">
+<rect x="760" y="480" width="300" height="210" rx="7" class="box-rect"/>
+<rect x="760" y="480" width="300" height="22" rx="7" class="box-tag"/>
+<rect x="760" y="491" width="300" height="11" class="box-tag-square"/>
+<text x="770" y="495" class="tag-text">API ROUTE · SERVER-ONLY</text>
+<text x="770" y="522" class="box-title">/api/review-login/route.ts</text>
+<text x="770" y="544" class="box-line">checks REVIEW_ACCESS_CODE</text>
+<text x="770" y="560.5" class="box-line">sets REVIEW_SESSION_COOKIE</text>
+</g>
+<g class="box box-api">
+<rect x="1080" y="480" width="520" height="210" rx="7" class="box-rect"/>
+<rect x="1080" y="480" width="520" height="22" rx="7" class="box-tag"/>
+<rect x="1080" y="491" width="520" height="11" class="box-tag-square"/>
+<text x="1090" y="495" class="tag-text">API ROUTE · SERVER-ONLY</text>
+<text x="1090" y="522" class="box-title">/api/review-queue{,/resolve}/route.ts</text>
+<text x="1090" y="544" class="box-line">checks cookie, then proxies → ai-wrapper API Gateway</text>
+<text x="1090" y="560.5" class="box-line">same Bearer service-token pattern as /api/interact</text>
+<text x="1090" y="577.0" class="box-line">GET → list   ·   POST → resolve(session_id, interaction_sk, resolution)</text>
+</g>
+<path d="M 790.0 430 L 790.0 455.0 L 310.0 455.0 L 310.0 480" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="515.0" y="438.0" width="70.0" height="15" class="label-knockout"/>
+<text x="550.0" y="449.0" text-anchor="middle" class="arrow-label">fetch POST</text>
+<path d="M 790.0 430 L 790.0 455.0 L 590.0 455.0 L 590.0 480" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="671.0" y="438.0" width="178.0" height="15" class="label-knockout"/>
+<text x="760.0" y="449.0" text-anchor="middle" class="arrow-label">fetch POST (fire-and-forget)</text>
+<path d="M 1330.0 430 L 1330.0 455.0 L 910.0 455.0 L 910.0 480" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="1030.0" y="438.0" width="100.0" height="15" class="label-knockout"/>
+<text x="1080.0" y="449.0" text-anchor="middle" class="arrow-label">login form POST</text>
+<path d="M 1330.0 430 L 1330.0 455.0 L 1340.0 455.0 L 1340.0 480" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="1189.0" y="438.0" width="292.0" height="15" class="label-knockout"/>
+<text x="1335.0" y="449.0" text-anchor="middle" class="arrow-label">server fetch (initial) + client refresh/resolve</text>
+<g class="box box-config">
+<rect x="80" y="730" width="700" height="130" rx="7" class="box-rect"/>
+<rect x="80" y="730" width="700" height="22" rx="7" class="box-tag"/>
+<rect x="80" y="741" width="700" height="11" class="box-tag-square"/>
+<text x="90" y="745" class="tag-text">CONFIG · SERVER ENV (never NEXT_PUBLIC_*)</text>
+<text x="90" y="772" class="box-title">.env.local  /  CI secrets</text>
+<text x="90" y="794" class="box-line">AI_WRAPPER_API_URL · AI_WRAPPER_SERVICE_TOKEN</text>
+<text x="90" y="810.5" class="box-line">AI_WRAPPER_DEMO_CHILD_ID · AI_WRAPPER_DEMO_OWNER_ID · REVIEW_ACCESS_CODE</text>
+</g>
+<path d="M 250.0 690 L 250.0 710.0 L 250.0 710.0 L 250.0 730" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="230.0" y="693.0" width="40.0" height="15" class="label-knockout"/>
+<text x="250.0" y="704.0" text-anchor="middle" class="arrow-label">reads</text>
+<path d="M 1340.0 690 L 1340.0 710.0 L 1240.0 710.0 L 1240.0 730" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="1270.0" y="693.0" width="40.0" height="15" class="label-knockout"/>
+<text x="1290.0" y="704.0" text-anchor="middle" class="arrow-label">reads</text>
+<g class="box box-edge box-dashed">
+<rect x="880" y="900" width="420" height="120" rx="7" class="box-rect"/>
+<rect x="880" y="900" width="420" height="22" rx="7" class="box-tag"/>
+<rect x="880" y="911" width="420" height="11" class="box-tag-square"/>
+<text x="890" y="915" class="tag-text">⇢ EGRESS (see Backend diagram)</text>
+<text x="890" y="942" class="box-title">ai-wrapper API Gateway</text>
+<text x="890" y="964" class="box-line">HTTPS + Authorization: Bearer &lt;service token&gt;</text>
+</g>
+<g class="box box-pending box-dashed">
+<rect x="1340" y="730" width="300" height="130" rx="7" class="box-rect"/>
+<rect x="1340" y="730" width="300" height="22" rx="7" class="box-tag"/>
+<rect x="1340" y="741" width="300" height="11" class="box-tag-square"/>
+<text x="1350" y="745" class="tag-text">SECURITY · NOT WIRED</text>
+<text x="1350" y="772" class="box-title">Cognito user pool</text>
+<text x="1350" y="794" class="box-line">exists in infra/terraform/modules/auth</text>
+<text x="1350" y="810.5" class="box-line">apps/web has NO Amplify/Cognito SDK —</text>
+<text x="1350" y="827.0" class="box-line">  zero login/session code today</text>
+</g>
+<path d="M 250 690 L 250 710 L 830 710 L 830 960 L 880 960.0" class="flow" marker-end="url(#arrow)" fill="none"/>
+<rect x="426.0" y="692" width="148.0" height="15" class="label-knockout"/>
+<text x="500" y="703" text-anchor="middle" class="arrow-label">same-origin proxy → AWS</text>
+<path d="M 1340.0 690 L 1340.0 795.0 L 1090.0 795.0 L 1090.0 900" class="flow" marker-end="url(#arrow)" fill="none"/>
+</svg>
+      </div>
+      <figcaption><strong>What this shows:</strong> <code>apps/web</code>'s pages and the server-only API routes that proxy every AWS call, keeping the ai-wrapper service token out of the browser entirely. The honest gaps are marked: hosting for this app hasn't been chosen yet, <code>/api/mission-events</code> doesn't persist anything, and the Cognito pool the backend already provisioned has no caller.</figcaption>
+    </figure>
+    <div class="legend"><span class="legend-item"><span class="legend-swatch" style="border-color:var(--client-stroke);background:var(--client-fill)"></span>Client / browser</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--frontend-stroke);background:var(--frontend-fill)"></span>Frontend (Next.js)</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--api-stroke);background:var(--api-fill)"></span>Server-only API route</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--edge-stroke);background:var(--edge-fill)"></span>Edge (API Gateway)</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--compute-stroke);background:var(--compute-fill)"></span>Compute (Lambda)</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--security-stroke);background:var(--security-fill)"></span>Security / IAM</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--data-stroke);background:var(--data-fill)"></span>Data (DynamoDB)</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--ai-stroke);background:var(--ai-fill)"></span>AI (Bedrock)</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--control-stroke);background:var(--control-fill)"></span>Operational control</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--observability-stroke);background:var(--observability-fill)"></span>Observability</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--iac-stroke);background:var(--iac-fill)"></span>IaC / CI-CD</span><span class="legend-item"><span class="legend-swatch" style="border-color:var(--config-stroke);background:var(--config-fill)"></span>Config / env</span><span class="legend-item"><span class="legend-swatch dashed" style="border-color:var(--pending-stroke);background:var(--pending-fill)"></span>Provisioned, not wired</span></div>
+  </section>
+
+  <footer class="meta">
+    <span>Sources: <code>infra/terraform/modules/*</code>, <code>services/ai-wrapper/src/*.mjs</code>, <code>apps/web/src/**</code></span>
+    <span>&middot;</span>
+    <span>Generated 2026-08-31</span>
+  </footer>
+</div>
