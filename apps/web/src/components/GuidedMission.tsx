@@ -1,22 +1,22 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
-  MISSIONS,
+  getMission,
   buildPromptText,
-  missionTotalXp,
-  type Mission,
   type PickerOption,
+  type ReflectionQuestion,
 } from "@/lib/missions";
 
 type Step =
-  | "mission-select"
   | "intro"
   | "pick-topic"
   | "prompt"
   | "filtering"
   | "response"
   | "copy"
+  | "self-check"
   | "reflection"
   | "published";
 
@@ -26,6 +26,7 @@ const STEP_ORDER: Step[] = [
   "filtering",
   "response",
   "copy",
+  "self-check",
   "reflection",
   "published",
 ];
@@ -73,7 +74,7 @@ function Shell({
   xp: number;
   showXp: boolean;
 }) {
-  const showDots = step !== "mission-select" && step !== "intro";
+  const showDots = step !== "intro";
   return (
     <div className="flex min-h-full flex-1 flex-col items-center justify-center bg-gradient-to-b from-fuchsia-50 via-white to-white px-4 py-10">
       <div className="w-full max-w-xl">
@@ -160,76 +161,92 @@ function logMissionEvent(payload: Record<string, unknown>) {
   });
 }
 
-function MissionSelect({ onPick }: { onPick: (mission: Mission) => void }) {
+function QuestionField({
+  question,
+  value,
+  onChange,
+}: {
+  question: ReflectionQuestion;
+  value: string;
+  onChange: (value: string) => void;
+}) {
   return (
-    <div className="flex flex-col items-center gap-6 text-center">
-      <TrackBadge />
-      <h1 className="text-2xl font-extrabold text-zinc-900 sm:text-3xl">
-        Choose a Guided Mission
-      </h1>
-      <p className="max-w-sm text-zinc-600">
-        Every mission works the same way: pick a topic, ask the AI, then
-        publish what you made.
-      </p>
-      <div className="grid w-full gap-4 sm:grid-cols-2">
-        {MISSIONS.map((mission) => (
-          <button
-            key={mission.id}
-            onClick={() => onPick(mission)}
-            className="flex flex-col items-center gap-2 rounded-2xl border-2 border-zinc-100 p-5 text-center transition-colors hover:border-fuchsia-300 hover:bg-fuchsia-50"
-          >
-            <span className="text-4xl">{mission.emoji}</span>
-            <span className="font-bold text-zinc-900">{mission.title}</span>
-            <span className="text-xs text-zinc-500">{mission.tagline}</span>
-            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700">
-              ⚡ {missionTotalXp(mission)} XP
-            </span>
-          </button>
-        ))}
-      </div>
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-semibold text-zinc-700">{question.prompt}</p>
+      {question.kind === "choice" ? (
+        <div className="flex flex-col gap-2">
+          {question.options.map((option) => (
+            <button
+              key={option}
+              onClick={() => onChange(option)}
+              className={`rounded-xl border-2 p-3 text-left text-sm font-medium transition-colors ${
+                value === option
+                  ? "border-fuchsia-500 bg-fuchsia-50 text-fuchsia-700"
+                  : "border-zinc-100 text-zinc-700 hover:border-fuchsia-200"
+              }`}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <>
+          <textarea
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder={question.placeholder}
+            rows={3}
+            className="w-full rounded-xl border-2 border-zinc-100 p-3 text-sm text-zinc-800 outline-none focus:border-fuchsia-300"
+          />
+          <p className="text-right text-xs text-zinc-400">
+            {value.trim().length}/{question.minLength} characters
+          </p>
+        </>
+      )}
     </div>
   );
 }
 
-export default function GuidedMission() {
-  const [step, setStep] = useState<Step>("mission-select");
-  const [mission, setMission] = useState<Mission | null>(null);
+function isQuestionAnswered(question: ReflectionQuestion, answer: string): boolean {
+  if (question.kind === "choice") return answer.length > 0;
+  return answer.trim().length >= question.minLength;
+}
+
+export default function GuidedMission({ missionId }: { missionId: string }) {
+  const router = useRouter();
+  const mission = getMission(missionId) ?? null;
+  const [step, setStep] = useState<Step>("intro");
   const [topic, setTopic] = useState<PickerOption | null>(null);
   const [blankValues, setBlankValues] = useState<Record<string, number>>({});
+  const [selfCheckAnswers, setSelfCheckAnswers] = useState<Record<string, string>>({});
   const [reflectionAnswers, setReflectionAnswers] = useState<Record<string, string>>({});
   const [responseText, setResponseText] = useState<string | null>(null);
   const [guardrailAction, setGuardrailAction] = useState<GuardrailAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [xp, setXp] = useState(0);
+  const [askAiXpAwarded, setAskAiXpAwarded] = useState(false);
   const [hintIndex, setHintIndex] = useState(-1);
   const missionStartedAt = useRef<number | null>(null);
 
   function resetMissionState() {
     setTopic(null);
     setBlankValues({});
+    setSelfCheckAnswers({});
     setReflectionAnswers({});
     setResponseText(null);
     setGuardrailAction(null);
     setError(null);
     setXp(0);
+    setAskAiXpAwarded(false);
     setHintIndex(-1);
     missionStartedAt.current = null;
   }
 
-  function chooseMission(m: Mission) {
-    resetMissionState();
-    setMission(m);
-    setStep("intro");
-  }
-
   function backToMissionSelect() {
-    resetMissionState();
-    setMission(null);
-    setStep("mission-select");
+    router.push("/labs");
   }
 
   function restartSameMission() {
-    if (!mission) return;
     resetMissionState();
     setStep("intro");
   }
@@ -283,7 +300,10 @@ export default function GuidedMission() {
 
       setResponseText(data.response_text);
       setGuardrailAction(data.guardrail_action);
-      setXp((x) => x + mission.xp.askAI);
+      if (!askAiXpAwarded) {
+        setXp((x) => x + mission.xp.askAI);
+        setAskAiXpAwarded(true);
+      }
       setStep("response");
     } catch {
       setError("Couldn't reach the AI right now — try again.");
@@ -293,12 +313,25 @@ export default function GuidedMission() {
 
   const reflectionValid = useMemo(() => {
     if (!mission) return false;
-    return mission.reflectionQuestions.every((q) => {
-      const answer = reflectionAnswers[q.id] ?? "";
-      if (q.kind === "choice") return answer.length > 0;
-      return answer.trim().length >= q.minLength;
-    });
+    return mission.reflectionQuestions.every((q) =>
+      isQuestionAnswered(q, reflectionAnswers[q.id] ?? ""),
+    );
   }, [mission, reflectionAnswers]);
+
+  const selfCheckValid = useMemo(() => {
+    if (!mission?.selfCheck) return true;
+    return mission.selfCheck.every((q) => isQuestionAnswered(q, selfCheckAnswers[q.id] ?? ""));
+  }, [mission, selfCheckAnswers]);
+
+  function goToSelfCheckOrReflection() {
+    setStep(mission?.selfCheck ? "self-check" : "reflection");
+  }
+
+  function askAgain() {
+    setSelfCheckAnswers({});
+    setError(null);
+    setStep("prompt");
+  }
 
   function publish() {
     if (!mission || !topic || !reflectionValid) return;
@@ -314,6 +347,7 @@ export default function GuidedMission() {
       time_to_complete_ms: missionStartedAt.current
         ? Date.now() - missionStartedAt.current
         : null,
+      self_check: mission.selfCheck ? selfCheckAnswers : undefined,
       reflection: reflectionAnswers,
       xp_earned: finalXp,
     });
@@ -324,7 +358,11 @@ export default function GuidedMission() {
   if (!mission) {
     return (
       <Shell step={step} xp={0} showXp={false}>
-        <MissionSelect onPick={chooseMission} />
+        <div className="flex flex-col items-center gap-4 text-center">
+          <h1 className="text-xl font-extrabold text-zinc-900">Mission not found</h1>
+          <p className="text-sm text-zinc-500">That mission doesn&apos;t exist (yet).</p>
+          <BigButton onClick={backToMissionSelect}>← Choose a mission</BigButton>
+        </div>
       </Shell>
     );
   }
@@ -333,7 +371,12 @@ export default function GuidedMission() {
     <Shell step={step} xp={xp} showXp={step !== "intro"}>
       {step === "intro" && (
         <div className="flex flex-col items-center gap-5 text-center">
-          <TrackBadge />
+          <div className="flex items-center gap-2">
+            <TrackBadge />
+            <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-3 py-1 text-sm font-semibold text-zinc-600">
+              {mission.difficultyEmoji} {mission.difficultyLabel}
+            </span>
+          </div>
           <div className="text-5xl">{mission.emoji}</div>
           <h1 className="text-2xl font-extrabold text-zinc-900 sm:text-3xl">
             {mission.title}
@@ -483,7 +526,41 @@ export default function GuidedMission() {
             </div>
             <div className="whitespace-pre-line text-sm text-zinc-700">{responseText}</div>
           </div>
-          <BigButton onClick={() => setStep("reflection")}>Continue</BigButton>
+          <BigButton onClick={goToSelfCheckOrReflection}>Continue</BigButton>
+        </div>
+      )}
+
+      {step === "self-check" && mission.selfCheck && (
+        <div className="flex flex-col gap-6">
+          <div className="text-center">
+            <h2 className="text-xl font-bold text-zinc-900">Check your work</h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              Was the AI&apos;s answer actually what you asked for?
+            </p>
+          </div>
+
+          {mission.selfCheck.map((q) => (
+            <QuestionField
+              key={q.id}
+              question={q}
+              value={selfCheckAnswers[q.id] ?? ""}
+              onChange={(value) => setSelfCheckAnswers((prev) => ({ ...prev, [q.id]: value }))}
+            />
+          ))}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {mission.allowRevise && (
+              <BigButton onClick={askAgain} variant="secondary">
+                ↺ Ask Again
+              </BigButton>
+            )}
+            <BigButton
+              onClick={() => setStep("reflection")}
+              disabled={!selfCheckValid}
+            >
+              Continue
+            </BigButton>
+          </div>
         </div>
       )}
 
@@ -499,43 +576,12 @@ export default function GuidedMission() {
           </div>
 
           {mission.reflectionQuestions.map((q) => (
-            <div key={q.id} className="flex flex-col gap-2">
-              <p className="text-sm font-semibold text-zinc-700">{q.prompt}</p>
-              {q.kind === "choice" ? (
-                <div className="flex flex-col gap-2">
-                  {q.options.map((option) => (
-                    <button
-                      key={option}
-                      onClick={() =>
-                        setReflectionAnswers((prev) => ({ ...prev, [q.id]: option }))
-                      }
-                      className={`rounded-xl border-2 p-3 text-left text-sm font-medium transition-colors ${
-                        reflectionAnswers[q.id] === option
-                          ? "border-fuchsia-500 bg-fuchsia-50 text-fuchsia-700"
-                          : "border-zinc-100 text-zinc-700 hover:border-fuchsia-200"
-                      }`}
-                    >
-                      {option}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <>
-                  <textarea
-                    value={reflectionAnswers[q.id] ?? ""}
-                    onChange={(e) =>
-                      setReflectionAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
-                    }
-                    placeholder={q.placeholder}
-                    rows={3}
-                    className="w-full rounded-xl border-2 border-zinc-100 p-3 text-sm text-zinc-800 outline-none focus:border-fuchsia-300"
-                  />
-                  <p className="text-right text-xs text-zinc-400">
-                    {(reflectionAnswers[q.id] ?? "").trim().length}/{q.minLength} characters
-                  </p>
-                </>
-              )}
-            </div>
+            <QuestionField
+              key={q.id}
+              question={q}
+              value={reflectionAnswers[q.id] ?? ""}
+              onChange={(value) => setReflectionAnswers((prev) => ({ ...prev, [q.id]: value }))}
+            />
           ))}
 
           <BigButton onClick={publish} disabled={!reflectionValid}>
