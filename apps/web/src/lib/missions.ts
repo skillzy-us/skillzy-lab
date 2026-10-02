@@ -47,6 +47,9 @@ export type Mission = {
   emoji: string;
   title: string;
   tagline: string;
+  /** Kid-facing difficulty badge, per docs/curriculum/guided-missions-ladder.md. */
+  difficultyEmoji: string;
+  difficultyLabel: string;
   pickerLabel: string;
   pickerHint: string;
   pickerOptions: PickerOption[];
@@ -54,6 +57,14 @@ export type Mission = {
   /** Graduated hints, weakest -> strongest, revealed one at a time on request. */
   hints: string[];
   pageTitle: (topic: PickerOption) => string;
+  /**
+   * Optional check-your-work step shown after the AI's response, before
+   * reflection. Reuses ReflectionQuestion as-is (see guided-missions-ladder.md
+   * §5) — Tier 3+ missions only.
+   */
+  selfCheck?: ReflectionQuestion[];
+  /** When true, the self-check step offers an "Ask Again" that re-runs the same AI call. */
+  allowRevise?: boolean;
   reflectionQuestions: ReflectionQuestion[];
   xp: MissionXp;
 };
@@ -66,6 +77,8 @@ const ANIMAL_FACTS: Mission = {
   id: "animal-facts",
   emoji: "🐾",
   title: "Build an Animal Facts Page",
+  difficultyEmoji: "🟢",
+  difficultyLabel: "Cadet",
   tagline:
     "Ask an AI for fun facts about an animal you pick, then publish your very own page!",
   pickerLabel: "Pick an animal from this list",
@@ -129,6 +142,8 @@ const SPACE_FACTS: Mission = {
   id: "space-facts",
   emoji: "🚀",
   title: "Build a Space Facts Page",
+  difficultyEmoji: "🟢",
+  difficultyLabel: "Cadet",
   tagline:
     "Ask an AI for facts about something in space you pick, then publish your very own space file!",
   pickerLabel: "Pick something in space",
@@ -192,7 +207,254 @@ const SPACE_FACTS: Mission = {
   xp: { pickTopic: 20, askAI: 30, reflection: 40, publish: 30 },
 };
 
-export const MISSIONS: Mission[] = [ANIMAL_FACTS, SPACE_FACTS];
+// Tier 2 — How-To Helper. See docs/curriculum/guided-missions-ladder.md §4.
+const HOW_TO_HELPER: Mission = {
+  id: "how-to-helper",
+  emoji: "🛠️",
+  title: "Build a How-To Guide",
+  difficultyEmoji: "🟢",
+  difficultyLabel: "Ranger",
+  tagline:
+    "Ask an AI to explain how to do something, step by step, then publish your own how-to guide!",
+  pickerLabel: "Pick something to learn how to do",
+  pickerHint: "What do you want an easy guide for?",
+  pickerOptions: [
+    { id: "draw-a-cat", label: "draw a cat", emoji: "🐱" },
+    { id: "fold-a-paper-airplane", label: "fold a paper airplane", emoji: "✈️" },
+    { id: "do-a-cartwheel", label: "do a cartwheel", emoji: "🤸" },
+    { id: "make-a-friendship-bracelet", label: "make a friendship bracelet", emoji: "📿" },
+    { id: "care-for-a-houseplant", label: "care for a houseplant", emoji: "🪴" },
+    { id: "do-a-magic-trick", label: "do a simple magic trick", emoji: "🎩" },
+  ],
+  promptSegments: [
+    { type: "text", value: "Explain how to " },
+    { type: "topic" },
+    { type: "text", value: " in " },
+    { type: "blank", id: "steps", options: ["3", "5", "7"] },
+    { type: "text", value: " steps, written for " },
+    {
+      type: "blank",
+      id: "audience",
+      options: ["a total beginner", "someone who's tried it once before", "my little sibling"],
+    },
+    { type: "text", value: ", and make it " },
+    {
+      type: "blank",
+      id: "style",
+      options: ["clear and simple", "encouraging", "step-by-step with emojis"],
+    },
+    { type: "text", value: "." },
+  ],
+  hints: [
+    "Tap the number — more steps means more detail, not just a longer list.",
+    "The \"written for\" word changes how the AI explains it, not just what it says — try switching it.",
+    "Stuck? Try 5 steps, for a total beginner, step-by-step with emojis.",
+  ],
+  pageTitle: (topic) => `How To: ${topic.label}`,
+  reflectionQuestions: [
+    {
+      id: "why",
+      kind: "choice",
+      prompt: "Why did you ask the AI this?",
+      options: [
+        "To learn how to actually do this thing",
+        "To get ideas for what to put on my page",
+        "Just to see what the AI would say",
+      ],
+    },
+    {
+      id: "change",
+      kind: "choice",
+      prompt: "What would you change about your prompt next time?",
+      options: [
+        "Ask for a different number of steps",
+        "Ask for a different audience",
+        "Ask for a different style",
+        "Nothing — it was perfect!",
+      ],
+    },
+    {
+      id: "open",
+      kind: "text",
+      prompt: "In your own words: why did the audience you picked matter?",
+      placeholder: "I picked that audience because...",
+      minLength: 10,
+    },
+  ],
+  xp: { pickTopic: 20, askAI: 30, reflection: 40, publish: 30 },
+};
+
+// Tier 3 — Compare & Check. See docs/curriculum/guided-missions-ladder.md §4.
+const COMPARE_AND_CHECK: Mission = {
+  id: "compare-and-check",
+  emoji: "⚖️",
+  title: "Compare & Check",
+  difficultyEmoji: "🟡",
+  difficultyLabel: "Pilot",
+  tagline:
+    "Ask an AI to compare two things, check whether its answer actually holds up, then publish what you found!",
+  pickerLabel: "Pick two things to compare",
+  pickerHint: "Which pair do you want to explore?",
+  pickerOptions: [
+    { id: "dolphin-shark", label: "Dolphin vs. Shark", emoji: "🐬" },
+    { id: "mars-venus", label: "Mars vs. Venus", emoji: "🪐" },
+    { id: "soccer-basketball", label: "Soccer vs. Basketball", emoji: "⚽" },
+    { id: "cars-trains", label: "Cars vs. Trains", emoji: "🚗" },
+    { id: "volcano-earthquake", label: "Volcano vs. Earthquake", emoji: "🌋" },
+  ],
+  promptSegments: [
+    { type: "text", value: "Compare " },
+    { type: "topic" },
+    { type: "text", value: " and tell me " },
+    { type: "blank", id: "count", options: ["3", "5"] },
+    { type: "text", value: " ways they're " },
+    { type: "blank", id: "angle", options: ["similar", "different", "surprisingly alike"] },
+    { type: "text", value: "." },
+  ],
+  hints: [
+    "Try \"surprisingly alike\" — it usually gets more specific answers than \"different.\"",
+    "If the answer feels one-sided, that's real information — try asking again with a different angle.",
+    "Stuck? Try 5 ways Mars and Venus are surprisingly alike, then read it before deciding whether to ask again.",
+  ],
+  pageTitle: (topic) => `${topic.label}: What We Found`,
+  selfCheck: [
+    {
+      id: "actually-compared",
+      kind: "choice",
+      prompt: "Did the AI actually compare both things, or mostly just describe one?",
+      options: ["It compared both things", "It mostly just described one"],
+    },
+    {
+      id: "ask-differently",
+      kind: "text",
+      prompt: "Anything you'd ask differently to get a sharper comparison?",
+      placeholder: "I might ask for...",
+      minLength: 10,
+    },
+  ],
+  allowRevise: true,
+  reflectionQuestions: [
+    {
+      id: "why",
+      kind: "choice",
+      prompt: "Why did you ask the AI this?",
+      options: [
+        "To learn how these two things are alike or different",
+        "To get ideas for what to put on my page",
+        "Just to see what the AI would say",
+      ],
+    },
+    {
+      id: "change",
+      kind: "choice",
+      prompt: "What would you change about your prompt next time?",
+      options: [
+        "Ask for a different number of comparisons",
+        "Ask for a different angle (similar/different/alike)",
+        "Pick a different pair",
+        "Nothing — it was perfect!",
+      ],
+    },
+    {
+      id: "open",
+      kind: "text",
+      prompt: "In your own words: was the AI's comparison actually fair to both things?",
+      placeholder: "I think it was...",
+      minLength: 10,
+    },
+  ],
+  xp: { pickTopic: 20, askAI: 30, reflection: 40, publish: 30 },
+};
+
+// Tier 4 — Myth Buster. See docs/curriculum/guided-missions-ladder.md §4.
+const MYTH_BUSTER: Mission = {
+  id: "myth-buster",
+  emoji: "🕵️",
+  title: "Myth Buster",
+  difficultyEmoji: "🟠",
+  difficultyLabel: "Navigator",
+  tagline:
+    "Ask an AI about a common myth, find out what's actually true, then publish your myth-busting page!",
+  pickerLabel: "Pick a topic full of myths",
+  pickerHint: "What do you want to bust a myth about?",
+  pickerOptions: [
+    { id: "sharks", label: "sharks", emoji: "🦈" },
+    { id: "moon-landing", label: "the Moon landing", emoji: "🌕" },
+    { id: "lightning", label: "lightning", emoji: "⚡" },
+    { id: "five-senses", label: "the five senses", emoji: "👀" },
+    { id: "ancient-egypt", label: "ancient Egypt", emoji: "🏺" },
+  ],
+  promptSegments: [
+    { type: "text", value: "Tell me a common myth about " },
+    { type: "topic" },
+    { type: "text", value: ", and then tell me what's actually true, in a " },
+    { type: "blank", id: "style", options: ["clear", "surprising", "mind-blowing"] },
+    { type: "text", value: " way, with " },
+    { type: "blank", id: "count", options: ["1", "2", "3"] },
+    { type: "text", value: " myth-and-fact pairs." },
+  ],
+  hints: [
+    "Try 2 pairs first — one myth-and-fact is a good warm-up, three can get long.",
+    "\"Surprising\" tends to surface the myths people actually believe, not obscure trivia.",
+    "Stuck? Try 2 mind-blowing myth-and-fact pairs about lightning.",
+  ],
+  pageTitle: (topic) => `Myth vs. Fact: ${topic.label}`,
+  selfCheck: [
+    {
+      id: "confidence",
+      kind: "choice",
+      prompt:
+        "The AI just told you something is a myth and something else is true. How sure are you the AI itself got this right?",
+      options: ["Very sure", "Somewhat sure", "Not sure"],
+    },
+    {
+      id: "how-to-check",
+      kind: "text",
+      prompt: "What's one way you could actually check?",
+      placeholder: "I could...",
+      minLength: 10,
+    },
+  ],
+  reflectionQuestions: [
+    {
+      id: "why",
+      kind: "choice",
+      prompt: "Why did you ask the AI this?",
+      options: [
+        "To find out what's really true",
+        "To get ideas for what to put on my page",
+        "Just to see what the AI would say",
+      ],
+    },
+    {
+      id: "change",
+      kind: "choice",
+      prompt: "What would you change about your prompt next time?",
+      options: [
+        "Ask for a different number of myth-and-fact pairs",
+        "Ask for a different style",
+        "Pick a different topic",
+        "Nothing — it was perfect!",
+      ],
+    },
+    {
+      id: "open",
+      kind: "text",
+      prompt: "In your own words: how do you know the AI isn't just making up a new myth?",
+      placeholder: "I know because...",
+      minLength: 10,
+    },
+  ],
+  xp: { pickTopic: 20, askAI: 30, reflection: 40, publish: 30 },
+};
+
+export const MISSIONS: Mission[] = [
+  ANIMAL_FACTS,
+  SPACE_FACTS,
+  HOW_TO_HELPER,
+  COMPARE_AND_CHECK,
+  MYTH_BUSTER,
+];
 
 export function getMission(id: string): Mission | undefined {
   return MISSIONS.find((m) => m.id === id);

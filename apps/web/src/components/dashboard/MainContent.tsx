@@ -152,9 +152,9 @@ function FeaturedLabs() {
         <h3 className="font-heading text-xl font-extrabold text-lab-ink">
           Featured labs
         </h3>
-        <a href="#" className="text-sm font-bold text-pink">
+        <Link href="/labs" className="text-sm font-bold text-pink">
           Browse all labs
-        </a>
+        </Link>
       </div>
       <div className="grid grid-cols-2 gap-4">
         {FEATURED_LABS.map((lab) => (

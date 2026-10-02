@@ -1,3 +1,4 @@
+import Link from "next/link";
 import ChipSprite from "@/components/mascot/ChipSprite";
 import { NAV_ITEMS, STUDENT } from "@/lib/dashboard-data";
 
@@ -18,9 +19,9 @@ export default function Sidebar() {
 
       <nav className="flex flex-1 flex-col gap-1.5">
         {NAV_ITEMS.map((item) => (
-          <a
+          <Link
             key={item.id}
-            href="#"
+            href={item.href}
             className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14.5px] font-bold transition-colors ${
               item.id === "dashboard"
                 ? "bg-pink text-[oklch(20%_0.03_340)]"
@@ -29,7 +30,7 @@ export default function Sidebar() {
           >
             <span className="w-5 text-center text-[17px]">{item.emoji}</span>
             {item.label}
-          </a>
+          </Link>
         ))}
       </nav>
 

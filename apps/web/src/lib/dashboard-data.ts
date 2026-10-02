@@ -27,7 +27,7 @@ export const CONTINUE_LAB = {
   title: `Mission: ${firstMission.title}`,
   description: firstMission.tagline,
   progressPercent: 55,
-  href: "/labs/guided-missions",
+  href: `/labs/guided-missions/${firstMission.id}`,
 };
 
 export const DAILY_CHALLENGE = {
@@ -134,12 +134,13 @@ export type FeaturedLab = {
 const FEATURED_LAB_COLORS = [
   { accent: "oklch(80% 0.13 145)", tint: "oklch(35% 0.08 145)" },
   { accent: "oklch(82% 0.13 340)", tint: "oklch(35% 0.08 340)" },
+  { accent: "oklch(80% 0.13 250)", tint: "oklch(35% 0.08 250)" },
 ];
 
-// Driven by the real mission content in lib/missions.ts — every mission is
-// playable today (Track 1 has no locked/upcoming missions yet), so all cards
-// link to the live guided-missions route.
-export const FEATURED_LABS: FeaturedLab[] = MISSIONS.map((mission, i) => ({
+// Driven by the real mission content in lib/missions.ts. A teaser of 3 —
+// full list of all 5 (and growing) lives at /labs, linked via "Browse all
+// labs" below.
+export const FEATURED_LABS: FeaturedLab[] = MISSIONS.slice(0, 3).map((mission, i) => ({
   id: mission.id,
   track: "Guided Mission",
   title: mission.title,
@@ -149,14 +150,14 @@ export const FEATURED_LABS: FeaturedLab[] = MISSIONS.map((mission, i) => ({
   accent: FEATURED_LAB_COLORS[i % FEATURED_LAB_COLORS.length].accent,
   tint: FEATURED_LAB_COLORS[i % FEATURED_LAB_COLORS.length].tint,
   state: "▶",
-  href: "/labs/guided-missions",
+  href: `/labs/guided-missions/${mission.id}`,
 }));
 
 export const NAV_ITEMS = [
-  { id: "dashboard", label: "Dashboard", emoji: "◇" },
-  { id: "learning-paths", label: "Learning paths", emoji: "⋔" },
-  { id: "labs", label: "Labs", emoji: "⌘" },
-  { id: "my-projects", label: "My projects", emoji: "❏" },
-  { id: "leaderboard", label: "Leaderboard", emoji: "△" },
-  { id: "certificates", label: "Certificates", emoji: "✦" },
+  { id: "dashboard", label: "Dashboard", emoji: "◇", href: "/" },
+  { id: "learning-paths", label: "Learning paths", emoji: "⋔", href: "#" },
+  { id: "labs", label: "Labs", emoji: "⌘", href: "/labs" },
+  { id: "my-projects", label: "My projects", emoji: "❏", href: "#" },
+  { id: "leaderboard", label: "Leaderboard", emoji: "△", href: "#" },
+  { id: "certificates", label: "Certificates", emoji: "✦", href: "#" },
 ];
